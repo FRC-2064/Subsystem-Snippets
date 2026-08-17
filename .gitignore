@@ -1,0 +1,32 @@
+# Gradle & Build Artifacts
+.gradle/
+build/
+bin/
+out/
+
+# AdvantageKit Logs
+*.wpilog
+*.log
+logs/
+
+# IDE Configuration
+.project
+.classpath
+.settings/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary & backup files
+*.tmp
+*.bak
