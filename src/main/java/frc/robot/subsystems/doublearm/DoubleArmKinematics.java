@@ -1,0 +1,57 @@
+package frc.robot.subsystems.doublearm;
+
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.Radians;
+
+import java.util.Optional;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.Distance;
+
+/**
+ * Two-link planar kinematics. Shoulder angle is from horizontal; elbow angle is relative to the
+ * first link. Points are (x forward, z up) from the shoulder pivot, stored in a Translation2d as
+ * (x, y = z).
+ */
+public final class DoubleArmKinematics {
+  /** Joint angles: shoulder from horizontal, elbow relative to the first link. */
+  public record JointAngles(Angle shoulder, Angle elbow) {}
+
+  private final double shoulderLength;
+  private final double elbowLength;
+  private final boolean elbowUp;
+
+  public DoubleArmKinematics(Distance shoulderLength, Distance elbowLength, boolean elbowUp) {
+    this.shoulderLength = shoulderLength.in(Meters);
+    this.elbowLength = elbowLength.in(Meters);
+    this.elbowUp = elbowUp;
+  }
+
+  /** End-effector position for the given joint angles. */
+  public Translation2d forward(JointAngles joints) {
+    double shoulder = joints.shoulder().in(Radians);
+    double absoluteElbow = shoulder + joints.elbow().in(Radians);
+    return new Translation2d(
+        shoulderLength * Math.cos(shoulder) + elbowLength * Math.cos(absoluteElbow),
+        shoulderLength * Math.sin(shoulder) + elbowLength * Math.sin(absoluteElbow));
+  }
+
+  /** Joint angles that reach a point, or empty if the point is out of reach. */
+  public Optional<JointAngles> inverse(Translation2d point) {
+    double x = point.getX();
+    double z = point.getY();
+    double cosElbow =
+        (x * x + z * z - shoulderLength * shoulderLength - elbowLength * elbowLength)
+            / (2.0 * shoulderLength * elbowLength);
+    if (cosElbow < -1.0 || cosElbow > 1.0) {
+      return Optional.empty();
+    }
+    // A negative relative elbow angle puts the elbow above the shoulder-to-target line.
+    double elbow = (elbowUp ? -1.0 : 1.0) * Math.acos(cosElbow);
+    double shoulder =
+        Math.atan2(z, x)
+            - Math.atan2(
+                elbowLength * Math.sin(elbow), shoulderLength + elbowLength * Math.cos(elbow));
+    return Optional.of(new JointAngles(Radians.of(shoulder), Radians.of(elbow)));
+  }
+}
