@@ -1291,7 +1291,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.Voltage;
@@ -1564,7 +1563,7 @@ public class Elevator implements Mechanism {
       target = goal.height;
     }
     return Meters.of(
-        MathUtil.clamp(target.in(Meters), MIN_HEIGHT.in(Meters), MAX_HEIGHT.in(Meters)));
+        Math.clamp(target.in(Meters), MIN_HEIGHT.in(Meters), MAX_HEIGHT.in(Meters)));
   }
 
   // ---------------------------------------------------------------- SysId hooks
@@ -1947,7 +1946,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
@@ -2172,7 +2170,7 @@ public class Arm implements Mechanism {
       target = goal.angle;
     }
     return Radians.of(
-        MathUtil.clamp(target.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians)));
+        Math.clamp(target.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians)));
   }
 
   // ---------------------------------------------------------------- SysId hooks
@@ -2893,7 +2891,6 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Translation2d;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
@@ -3207,7 +3204,7 @@ public class DoubleArm implements Mechanism {
   }
 
   private static Angle clamp(Angle angle, Angle min, Angle max) {
-    return Radians.of(MathUtil.clamp(angle.in(Radians), min.in(Radians), max.in(Radians)));
+    return Radians.of(Math.clamp(angle.in(Radians), min.in(Radians), max.in(Radians)));
   }
 
   // ---------------------------------------------------------------- SysId hooks
@@ -3647,7 +3644,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
@@ -3828,7 +3824,7 @@ public class IntakePivot implements Mechanism {
   private Angle targetAngle() {
     Angle target = heldAngle != null ? heldAngle : goal.angle;
     return Radians.of(
-        MathUtil.clamp(target.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians)));
+        Math.clamp(target.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians)));
   }
 
   private void runSysIdVoltage(Voltage voltage) {
@@ -4548,7 +4544,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.Voltage;
@@ -4771,7 +4766,7 @@ public class IntakeExtension implements Mechanism {
   private Distance targetExtension() {
     Distance target = heldExtension != null ? heldExtension : goal.extension;
     return Meters.of(
-        MathUtil.clamp(target.in(Meters), MIN_EXTENSION.in(Meters), MAX_EXTENSION.in(Meters)));
+        Math.clamp(target.in(Meters), MIN_EXTENSION.in(Meters), MAX_EXTENSION.in(Meters)));
   }
 
   private void runSysIdVoltage(Voltage voltage) {
@@ -5205,7 +5200,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
@@ -5385,7 +5379,7 @@ public class Flywheel implements Mechanism {
     if (goal == Goal.IDLE) {
       return RPM.zero();
     }
-    return RPM.of(MathUtil.clamp(trackingSupplier.get().in(RPM), 0.0, MAX_VELOCITY.in(RPM)));
+    return RPM.of(Math.clamp(trackingSupplier.get().in(RPM), 0.0, MAX_VELOCITY.in(RPM)));
   }
 
   private void runSysIdVoltage(Voltage voltage) {
@@ -5654,7 +5648,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
@@ -5847,7 +5840,7 @@ public class Hood implements Mechanism {
       target = goal.angle;
     }
     return Radians.of(
-        MathUtil.clamp(target.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians)));
+        Math.clamp(target.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians)));
   }
 
   private void runSysIdVoltage(Voltage voltage) {
@@ -6342,7 +6335,6 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
@@ -6450,7 +6442,7 @@ public class Turret implements Mechanism {
       return new WrapResult(Rotations.of(best), true);
     }
     double nearestMiddle = t + Math.round((lo + hi) / 2.0 - t);
-    return new WrapResult(Rotations.of(MathUtil.clamp(nearestMiddle, lo, hi)), false);
+    return new WrapResult(Rotations.of(Math.clamp(nearestMiddle, lo, hi)), false);
   }
 
   public void setGoal(Goal newGoal) {
@@ -6606,7 +6598,7 @@ public class Turret implements Mechanism {
       return wrap(trackingTarget.get(), inputs.position, MIN_ANGLE, MAX_ANGLE);
     }
     double clamped =
-        MathUtil.clamp(goal.angle.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians));
+        Math.clamp(goal.angle.in(Radians), MIN_ANGLE.in(Radians), MAX_ANGLE.in(Radians));
     return new WrapResult(Radians.of(clamped), true);
   }
 
