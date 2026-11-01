@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Post-implementation change (2026-11-01):** `ControlSender` was removed after this plan was executed. IOs call `setControl` directly every loop (Phoenix re-sends at `UpdateFreqHz`), requests take units directly (e.g. `withPosition(angle)`), and the `SETPOINT_DEADBAND`/`FEEDFORWARD_DEADBAND` constants, `getControlSends()`, and `ControlSends` logs are gone. The code in the repo is the source of truth; the code blocks below show the original plan.
+
 **Goal:** Build seven state-machine-driven, AdvantageKit + Commands v3 mechanism snippets (elevator, single arm, double arm, rotating intake, extension intake, shooter, turret) on Krakens with FOC, plus a 2026-style superstructure example, on WPILib 2027 alpha.
 
 **Architecture:** Each mechanism is a package with a units-typed constants file, an `@AutoLog` IO interface, a TalonFX IO, a sim IO that extends the TalonFX IO and drives `TalonFXSimState` from a WPILib physics model, and a `Mechanism` that owns its goal and runs a state machine from a `Scheduler.addPeriodic` callback. Control requests go through `ControlSender`, which only calls `setControl` when the request changes. Shared helpers live in `frc.robot.lib`.

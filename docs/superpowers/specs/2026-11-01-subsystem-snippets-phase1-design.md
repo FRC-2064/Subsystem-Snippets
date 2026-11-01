@@ -57,7 +57,6 @@ frc/robot/
   Robot.java, Main.java
   lib/
     PhoenixUtil.java      config apply with retry; signal registration + batched refresh
-    ControlSender.java    sends a TalonFX control request only when it changed
     SysIdRoutine.java     Commands v3 port of SysIdRoutine (quasistatic/dynamic, fwd/rev)
     CrtSolver.java        dual-encoder Chinese Remainder Theorem absolute angle
     StallDetector.java    debounced current + velocity stall detection
@@ -115,20 +114,19 @@ constants.
 
 ### Reducing CAN traffic
 
-1. **Control requests are sent only on change.** `ControlSender` wraps a `TalonFX` and holds
-   the last request sent. `ElevatorIOTalonFX.setPosition` builds the request, and
-   `ControlSender` calls `setControl` only if the request type changed or any setpoint field
-   moved by more than a per-subsystem deadband. Phoenix 6 already re-sends the last request
-   in the background at the request's `UpdateFreqHz` (100 Hz default), so the Talon stays fed
-   without robot code calling it every loop.
-2. **Tracking goals** (turret aim, hood/flywheel from the shot map, arm `TRACKING`) change
-   every loop by nature; the deadband keeps noise from triggering sends.
-3. **Status signals** have explicit update frequencies from constants (position/velocity
+1. **Control requests are left to Phoenix.** Each IO calls `setControl` with a reused request
+   object; Phoenix 6 re-sends the last request in the background at the request's
+   `UpdateFreqHz` (100 Hz default), so calling it every loop does not add CAN traffic. A
+   `ControlSender` send-on-change wrapper was built and then removed (2026-11-01) to keep the
+   snippets simple: its only measurable gains were fewer JNI calls and a send counter.
+2. **Status signals** have explicit update frequencies from constants (position/velocity
    fast, current moderate, temperature slow), then `optimizeBusUtilization()` disables
    unused signals. Each IO refreshes its signals with one `BaseStatusSignal.refreshAll()` per loop.
-4. **Config** is applied once at boot. Runtime toggles (brake mode, soft limits) are sent
-   only when their value changes.
-5. Each IO logs a `ControlSends` counter so AdvantageScope shows that idle mechanisms send nothing.
+   Fused-CANcoder IOs must keep the CANcoder's position and velocity signals at the fast rate,
+   or the bus optimization starves the Talon of remote sensor data.
+3. **Config** is applied once at boot.
+4. **No command re-applies a value every loop.** Mechanisms own their goal; commands and the
+   superstructure only call `setGoal` on changes.
 
 ### Mechanism and state machine (`Elevator implements Mechanism`)
 
@@ -280,9 +278,8 @@ extension intake, its rollers, flywheel, hood, and turret. Differences from 2026
   between releases. Exact signatures (e.g. `Mechanism`, OpMode integration with
   `LoggedRobot`, Phoenix sim state) are verified against the pinned versions during
   implementation; deviations are noted in code comments, not papered over.
-- **Phoenix one-shot vs periodic sends.** The send-on-change design relies on Phoenix's
-  background re-send at `UpdateFreqHz`. Requests keep the default (100 Hz); one-shot
-  (`UpdateFreqHz = 0`) is not used.
+- **Phoenix periodic sends.** IOs rely on Phoenix's background re-send at `UpdateFreqHz`.
+  Requests keep the default (100 Hz); one-shot (`UpdateFreqHz = 0`) is not used.
 - **Untuned values.** All gains, IDs, and setpoints are placeholders sized to be plausible
   for each example game, clearly marked in each constants file.
 

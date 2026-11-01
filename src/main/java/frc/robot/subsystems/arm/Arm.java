@@ -182,7 +182,6 @@ public class Arm implements Mechanism {
     Logger.recordOutput("Arm/Goal", goal);
     Logger.recordOutputMeasure("Arm/TargetAngle", targetAngle());
     Logger.recordOutput("Arm/AtGoal", atGoal);
-    Logger.recordOutput("Arm/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

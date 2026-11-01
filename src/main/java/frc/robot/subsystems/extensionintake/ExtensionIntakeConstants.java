@@ -53,7 +53,6 @@ public final class ExtensionIntakeConstants {
 
     public static final Distance TOLERANCE = Inches.of(0.15);
     public static final Time AT_GOAL_DEBOUNCE = Seconds.of(0.05);
-    public static final Distance SETPOINT_DEADBAND = Inches.of(0.02);
     public static final Time MOVE_TIMEOUT = Seconds.of(1.5);
     public static final LinearVelocity STALL_VELOCITY = InchesPerSecond.of(0.3);
     public static final Current JAM_CURRENT = Amps.of(40.0);

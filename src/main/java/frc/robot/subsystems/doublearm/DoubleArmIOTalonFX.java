@@ -18,7 +18,6 @@ import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
-import frc.robot.lib.ControlSender;
 import frc.robot.lib.PhoenixUtil;
 import org.wpilib.units.measure.*;
 
@@ -34,11 +33,6 @@ public class DoubleArmIOTalonFX implements DoubleArmIO {
   private final VoltageOut shoulderVoltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final VoltageOut elbowVoltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
-  private final ControlSender shoulderSender = new ControlSender(shoulder);
-  private final ControlSender elbowSender = new ControlSender(elbow);
-  private final double[] positionDeadbands = {
-    SETPOINT_DEADBAND.in(Rotations), FEEDFORWARD_DEADBAND.in(Volts)
-  };
 
   private final StatusSignal<Angle> shoulderPosition = shoulder.getPosition();
   private final StatusSignal<AngularVelocity> shoulderVelocity = shoulder.getVelocity();
@@ -190,44 +184,27 @@ public class DoubleArmIOTalonFX implements DoubleArmIO {
 
   @Override
   public void setShoulderPosition(Angle angle, Voltage feedforward) {
-    double rotations = angle.in(Rotations);
-    double volts = feedforward.in(Volts);
-    shoulderSender.sendIfMoved(
-        shoulderRequest.withPosition(rotations).withFeedForward(volts),
-        positionDeadbands,
-        rotations,
-        volts);
+    shoulder.setControl(shoulderRequest.withPosition(angle).withFeedForward(feedforward));
   }
 
   @Override
   public void setElbowPosition(Angle angle, Voltage feedforward) {
-    double rotations = angle.in(Rotations);
-    double volts = feedforward.in(Volts);
-    elbowSender.sendIfMoved(
-        elbowRequest.withPosition(rotations).withFeedForward(volts),
-        positionDeadbands,
-        rotations,
-        volts);
+    elbow.setControl(elbowRequest.withPosition(angle).withFeedForward(feedforward));
   }
 
   @Override
   public void setShoulderVoltage(Voltage voltage) {
-    shoulderSender.send(shoulderVoltageRequest.withOutput(voltage), voltage.in(Volts));
+    shoulder.setControl(shoulderVoltageRequest.withOutput(voltage));
   }
 
   @Override
   public void setElbowVoltage(Voltage voltage) {
-    elbowSender.send(elbowVoltageRequest.withOutput(voltage), voltage.in(Volts));
+    elbow.setControl(elbowVoltageRequest.withOutput(voltage));
   }
 
   @Override
   public void stop() {
-    shoulderSender.send(neutralRequest);
-    elbowSender.send(neutralRequest);
-  }
-
-  @Override
-  public long getControlSends() {
-    return shoulderSender.getSendCount() + elbowSender.getSendCount();
+    shoulder.setControl(neutralRequest);
+    elbow.setControl(neutralRequest);
   }
 }

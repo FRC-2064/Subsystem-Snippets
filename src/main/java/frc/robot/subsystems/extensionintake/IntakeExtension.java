@@ -168,7 +168,6 @@ public class IntakeExtension implements Mechanism {
     Logger.recordOutputMeasure("IntakeExtension/TargetExtension", targetExtension());
     Logger.recordOutput("IntakeExtension/AtGoal", atGoal);
     Logger.recordOutput("IntakeExtension/Homed", homed);
-    Logger.recordOutput("IntakeExtension/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

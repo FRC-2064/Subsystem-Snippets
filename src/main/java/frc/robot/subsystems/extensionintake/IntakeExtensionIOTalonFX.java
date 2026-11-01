@@ -14,7 +14,6 @@ import com.ctre.phoenix6.hardware.ParentDevice;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import frc.robot.lib.ControlSender;
 import frc.robot.lib.PhoenixUtil;
 import org.wpilib.units.measure.*;
 
@@ -28,8 +27,6 @@ public class IntakeExtensionIOTalonFX implements IntakeExtensionIO {
   private final MotionMagicVoltage positionRequest = new MotionMagicVoltage(0).withEnableFOC(true);
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
-  private final ControlSender sender = new ControlSender(motor);
-  private final double[] positionDeadbands = {SETPOINT_DEADBAND.in(Meters)};
 
   private final StatusSignal<Angle> position = motor.getPosition();
   private final StatusSignal<AngularVelocity> velocity = motor.getVelocity();
@@ -83,30 +80,21 @@ public class IntakeExtensionIOTalonFX implements IntakeExtensionIO {
 
   @Override
   public void setPosition(Distance extension) {
-    double meters = extension.in(Meters);
-    sender.sendIfMoved(positionRequest.withPosition(meters), positionDeadbands, meters);
+    motor.setControl(positionRequest.withPosition(extension.in(Meters)));
   }
 
   @Override
   public void setVoltage(Voltage voltage, boolean ignoreSoftLimits) {
-    sender.send(
-        voltageRequest.withOutput(voltage).withIgnoreSoftwareLimits(ignoreSoftLimits),
-        voltage.in(Volts),
-        ignoreSoftLimits ? 1.0 : 0.0);
+    motor.setControl(voltageRequest.withOutput(voltage).withIgnoreSoftwareLimits(ignoreSoftLimits));
   }
 
   @Override
   public void stop() {
-    sender.send(neutralRequest);
+    motor.setControl(neutralRequest);
   }
 
   @Override
   public void resetPosition(Distance extension) {
     motor.setPosition(extension.in(Meters));
-  }
-
-  @Override
-  public long getControlSends() {
-    return sender.getSendCount();
   }
 }

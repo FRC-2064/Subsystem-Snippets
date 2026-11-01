@@ -52,7 +52,6 @@ public final class ShooterConstants {
     public static final AngularVelocity MAX_VELOCITY = RPM.of(5500.0);
     public static final AngularVelocity TOLERANCE = RPM.of(100.0);
     public static final Time AT_SPEED_DEBOUNCE = Seconds.of(0.1);
-    public static final AngularVelocity SETPOINT_DEADBAND = RPM.of(10.0);
 
     public static final SysIdRoutine.Config SYSID_CONFIG =
         new SysIdRoutine.Config(Volts.of(1.0).per(Second), Volts.of(7.0), Seconds.of(10.0));
@@ -98,7 +97,6 @@ public final class ShooterConstants {
 
     public static final Angle TOLERANCE = Degrees.of(0.5);
     public static final Time AT_GOAL_DEBOUNCE = Seconds.of(0.05);
-    public static final Angle SETPOINT_DEADBAND = Degrees.of(0.1);
     public static final Time MOVE_TIMEOUT = Seconds.of(1.0);
     public static final AngularVelocity STALL_VELOCITY = DegreesPerSecond.of(2.0);
     public static final Current JAM_CURRENT = Amps.of(18.0);

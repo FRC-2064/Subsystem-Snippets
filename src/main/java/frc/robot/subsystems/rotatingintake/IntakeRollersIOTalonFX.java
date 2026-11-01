@@ -13,7 +13,6 @@ import com.ctre.phoenix6.hardware.ParentDevice;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import frc.robot.lib.ControlSender;
 import frc.robot.lib.PhoenixUtil;
 import org.wpilib.units.measure.*;
 
@@ -23,7 +22,6 @@ public class IntakeRollersIOTalonFX implements IntakeRollersIO {
 
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
-  private final ControlSender sender = new ControlSender(motor);
 
   private final StatusSignal<AngularVelocity> velocity = motor.getVelocity();
   private final StatusSignal<Voltage> appliedVoltage = motor.getMotorVoltage();
@@ -63,16 +61,11 @@ public class IntakeRollersIOTalonFX implements IntakeRollersIO {
 
   @Override
   public void setVoltage(Voltage voltage) {
-    sender.send(voltageRequest.withOutput(voltage), voltage.in(Volts));
+    motor.setControl(voltageRequest.withOutput(voltage));
   }
 
   @Override
   public void stop() {
-    sender.send(neutralRequest);
-  }
-
-  @Override
-  public long getControlSends() {
-    return sender.getSendCount();
+    motor.setControl(neutralRequest);
   }
 }

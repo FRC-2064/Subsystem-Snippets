@@ -154,7 +154,6 @@ public class IntakePivot implements Mechanism {
     Logger.recordOutput("IntakePivot/Goal", goal);
     Logger.recordOutputMeasure("IntakePivot/TargetAngle", targetAngle());
     Logger.recordOutput("IntakePivot/AtGoal", atGoal);
-    Logger.recordOutput("IntakePivot/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

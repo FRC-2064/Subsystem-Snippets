@@ -226,7 +226,6 @@ public class Turret implements Mechanism {
     Logger.recordOutputMeasure("Turret/TargetAngle", target.angle());
     Logger.recordOutput("Turret/TargetUnreachable", !target.reachable());
     Logger.recordOutput("Turret/AtGoal", atGoal);
-    Logger.recordOutput("Turret/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

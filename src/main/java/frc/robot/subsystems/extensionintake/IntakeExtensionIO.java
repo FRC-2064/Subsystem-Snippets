@@ -31,8 +31,4 @@ public interface IntakeExtensionIO {
   default void stop() {}
 
   default void resetPosition(Distance extension) {}
-
-  default long getControlSends() {
-    return 0;
-  }
 }

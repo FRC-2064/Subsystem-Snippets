@@ -27,8 +27,4 @@ public interface HoodIO {
   default void setVoltage(Voltage voltage) {}
 
   default void stop() {}
-
-  default long getControlSends() {
-    return 0;
-  }
 }

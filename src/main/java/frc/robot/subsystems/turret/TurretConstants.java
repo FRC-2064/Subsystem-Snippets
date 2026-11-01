@@ -95,8 +95,6 @@ public final class TurretConstants {
   // State machine
   public static final Angle TOLERANCE = Degrees.of(0.5);
   public static final Time AT_GOAL_DEBOUNCE = Seconds.of(0.05);
-  public static final Angle SETPOINT_DEADBAND = Degrees.of(0.2);
-  public static final Voltage FEEDFORWARD_DEADBAND = Volts.of(0.1);
   public static final Time MOVE_TIMEOUT = Seconds.of(1.5);
   public static final AngularVelocity STALL_VELOCITY = DegreesPerSecond.of(2.0);
   public static final Current JAM_CURRENT = Amps.of(35.0);

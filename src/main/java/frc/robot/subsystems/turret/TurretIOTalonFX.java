@@ -17,7 +17,6 @@ import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
-import frc.robot.lib.ControlSender;
 import frc.robot.lib.CrtSolver;
 import frc.robot.lib.PhoenixUtil;
 import java.util.ArrayList;
@@ -40,10 +39,6 @@ public class TurretIOTalonFX implements TurretIO {
   private final MotionMagicVoltage positionRequest = new MotionMagicVoltage(0).withEnableFOC(true);
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
-  private final ControlSender sender = new ControlSender(motor);
-  private final double[] positionDeadbands = {
-    SETPOINT_DEADBAND.in(Rotations), FEEDFORWARD_DEADBAND.in(Volts)
-  };
 
   private final StatusSignal<Angle> position = motor.getPosition();
   private final StatusSignal<AngularVelocity> velocity = motor.getVelocity();
@@ -164,23 +159,17 @@ public class TurretIOTalonFX implements TurretIO {
 
   @Override
   public void setPosition(Angle angle, Voltage feedforward) {
-    double rotations = angle.in(Rotations);
-    double volts = feedforward.in(Volts);
-    sender.sendIfMoved(
-        positionRequest.withPosition(rotations).withFeedForward(volts),
-        positionDeadbands,
-        rotations,
-        volts);
+    motor.setControl(positionRequest.withPosition(angle).withFeedForward(feedforward));
   }
 
   @Override
   public void setVoltage(Voltage voltage) {
-    sender.send(voltageRequest.withOutput(voltage), voltage.in(Volts));
+    motor.setControl(voltageRequest.withOutput(voltage));
   }
 
   @Override
   public void stop() {
-    sender.send(neutralRequest);
+    motor.setControl(neutralRequest);
   }
 
   @Override
@@ -188,10 +177,5 @@ public class TurretIOTalonFX implements TurretIO {
     if (CRT) {
       seeded = false;
     }
-  }
-
-  @Override
-  public long getControlSends() {
-    return sender.getSendCount();
   }
 }

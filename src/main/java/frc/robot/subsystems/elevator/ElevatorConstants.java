@@ -62,9 +62,6 @@ public final class ElevatorConstants {
   public static final Distance TOLERANCE = Inches.of(0.5);
   public static final Time AT_GOAL_DEBOUNCE = Seconds.of(0.1);
 
-  /** A new setpoint is only sent once the target moves at least this far. */
-  public static final Distance SETPOINT_DEADBAND = Inches.of(0.05);
-
   /** Longest a fixed-goal move may take before the elevator is declared jammed. */
   public static final Time MOVE_TIMEOUT = Seconds.of(3.0);
 

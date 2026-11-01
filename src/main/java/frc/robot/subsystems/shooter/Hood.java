@@ -150,7 +150,6 @@ public class Hood implements Mechanism {
     Logger.recordOutput("Hood/Goal", goal);
     Logger.recordOutputMeasure("Hood/TargetAngle", targetAngle());
     Logger.recordOutput("Hood/AtGoal", atGoal);
-    Logger.recordOutput("Hood/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

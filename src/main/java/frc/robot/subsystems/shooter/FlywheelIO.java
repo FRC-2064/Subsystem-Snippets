@@ -20,15 +20,11 @@ public interface FlywheelIO {
 
   default void updateInputs(FlywheelIOInputs inputs) {}
 
-  /** Closed-loop velocity. Only sent when the target moves past the setpoint deadband. */
+  /** Closed-loop velocity. */
   default void setVelocity(AngularVelocity velocity) {}
 
   default void setVoltage(Voltage voltage) {}
 
   /** Neutral output; the flywheel coasts down. */
   default void stop() {}
-
-  default long getControlSends() {
-    return 0;
-  }
 }

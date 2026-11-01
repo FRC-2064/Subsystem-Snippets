@@ -25,7 +25,7 @@ public interface ElevatorIO {
 
   default void updateInputs(ElevatorIOInputs inputs) {}
 
-  /** Motion Magic to a height. Only sent when the height moves past the setpoint deadband. */
+  /** Motion Magic to a height. */
   default void setPosition(Distance height) {}
 
   /** Open-loop voltage, optionally ignoring the soft limits (homing). */
@@ -36,9 +36,4 @@ public interface ElevatorIO {
 
   /** Tells the motor where the carriage is (after homing). */
   default void resetPosition(Distance height) {}
-
-  /** Control requests sent since boot. */
-  default long getControlSends() {
-    return 0;
-  }
 }

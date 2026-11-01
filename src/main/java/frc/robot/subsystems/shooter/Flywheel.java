@@ -157,7 +157,6 @@ public class Flywheel implements Mechanism {
     Logger.recordOutput("Flywheel/AtSpeed", atSpeed());
     Logger.recordOutput("Flywheel/ShotDetected", shotDetected);
     Logger.recordOutput("Flywheel/ShotCount", shotCount);
-    Logger.recordOutput("Flywheel/ControlSends", io.getControlSends());
   }
 
   private State nextState(AngularVelocity target) {

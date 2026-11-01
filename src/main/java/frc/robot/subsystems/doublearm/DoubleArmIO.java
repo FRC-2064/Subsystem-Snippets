@@ -43,8 +43,4 @@ public interface DoubleArmIO {
 
   /** Both joints neutral. */
   default void stop() {}
-
-  default long getControlSends() {
-    return 0;
-  }
 }

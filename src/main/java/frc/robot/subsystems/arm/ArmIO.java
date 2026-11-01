@@ -28,14 +28,10 @@ public interface ArmIO {
 
   default void updateInputs(ArmIOInputs inputs) {}
 
-  /** Motion Magic to an angle. Only sent when the angle moves past the setpoint deadband. */
+  /** Motion Magic to an angle. */
   default void setPosition(Angle angle) {}
 
   default void setVoltage(Voltage voltage) {}
 
   default void stop() {}
-
-  default long getControlSends() {
-    return 0;
-  }
 }

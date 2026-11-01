@@ -216,7 +216,6 @@ public class Elevator implements Mechanism {
     Logger.recordOutputMeasure("Elevator/TargetHeight", targetHeight());
     Logger.recordOutput("Elevator/AtGoal", atGoal);
     Logger.recordOutput("Elevator/Homed", homed);
-    Logger.recordOutput("Elevator/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

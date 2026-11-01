@@ -97,10 +97,6 @@ public final class DoubleArmConstants {
   // State machine
   public static final Angle TOLERANCE = Degrees.of(1.5);
   public static final Time AT_GOAL_DEBOUNCE = Seconds.of(0.1);
-  public static final Angle SETPOINT_DEADBAND = Degrees.of(0.1);
-
-  /** Gravity feedforward is only re-sent once it changes by this much. */
-  public static final Voltage FEEDFORWARD_DEADBAND = Volts.of(0.05);
 
   public static final Time MOVE_TIMEOUT = Seconds.of(3.0);
   public static final AngularVelocity STALL_VELOCITY = DegreesPerSecond.of(2.0);

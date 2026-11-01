@@ -26,7 +26,7 @@ import org.wpilib.util.Alert;
  *
  * <p>Goals are joint angles or end-effector points (x forward, z up from the shoulder pivot) solved
  * with inverse kinematics. Gravity feedforward for both joints comes from {@link DoubleArmDynamics}
- * using the measured angles and is re-sent only when it moves past its deadband.
+ * using the measured angles.
  *
  * <ul>
  *   <li>{@code DISABLED}: robot disabled; motors neutral.
@@ -242,7 +242,6 @@ public class DoubleArm implements Mechanism {
     Logger.recordOutput("DoubleArm/EndEffector", getEndEffector());
     Logger.recordOutput("DoubleArm/AtGoal", atGoal);
     Logger.recordOutput("DoubleArm/Unreachable", unreachable);
-    Logger.recordOutput("DoubleArm/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

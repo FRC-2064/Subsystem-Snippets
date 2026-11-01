@@ -16,7 +16,6 @@ import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import frc.robot.lib.ControlSender;
 import frc.robot.lib.PhoenixUtil;
 import org.wpilib.units.measure.*;
 
@@ -28,8 +27,6 @@ public class FlywheelIOTalonFX implements FlywheelIO {
   private final VelocityVoltage velocityRequest = new VelocityVoltage(0).withEnableFOC(true);
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
-  private final ControlSender sender = new ControlSender(leader);
-  private final double[] velocityDeadbands = {SETPOINT_DEADBAND.in(RotationsPerSecond)};
 
   private final StatusSignal<AngularVelocity> velocity = leader.getVelocity();
   private final StatusSignal<Voltage> appliedVoltage = leader.getMotorVoltage();
@@ -85,22 +82,16 @@ public class FlywheelIOTalonFX implements FlywheelIO {
 
   @Override
   public void setVelocity(AngularVelocity target) {
-    double rps = target.in(RotationsPerSecond);
-    sender.sendIfMoved(velocityRequest.withVelocity(rps), velocityDeadbands, rps);
+    leader.setControl(velocityRequest.withVelocity(target));
   }
 
   @Override
   public void setVoltage(Voltage voltage) {
-    sender.send(voltageRequest.withOutput(voltage), voltage.in(Volts));
+    leader.setControl(voltageRequest.withOutput(voltage));
   }
 
   @Override
   public void stop() {
-    sender.send(neutralRequest);
-  }
-
-  @Override
-  public long getControlSends() {
-    return sender.getSendCount();
+    leader.setControl(neutralRequest);
   }
 }

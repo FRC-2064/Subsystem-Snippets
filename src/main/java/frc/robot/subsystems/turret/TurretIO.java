@@ -39,8 +39,4 @@ public interface TurretIO {
 
   /** Re-solves the absolute angle from the CANcoders (CRT mode). */
   default void reseed() {}
-
-  default long getControlSends() {
-    return 0;
-  }
 }

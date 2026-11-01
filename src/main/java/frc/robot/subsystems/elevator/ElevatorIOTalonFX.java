@@ -16,7 +16,6 @@ import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import frc.robot.lib.ControlSender;
 import frc.robot.lib.PhoenixUtil;
 import org.wpilib.units.measure.*;
 
@@ -33,8 +32,6 @@ public class ElevatorIOTalonFX implements ElevatorIO {
   private final MotionMagicVoltage positionRequest = new MotionMagicVoltage(0).withEnableFOC(true);
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
-  private final ControlSender sender = new ControlSender(leader);
-  private final double[] positionDeadbands = {SETPOINT_DEADBAND.in(Meters)};
 
   private final StatusSignal<Angle> position = leader.getPosition();
   private final StatusSignal<AngularVelocity> velocity = leader.getVelocity();
@@ -107,30 +104,22 @@ public class ElevatorIOTalonFX implements ElevatorIO {
 
   @Override
   public void setPosition(Distance height) {
-    double meters = height.in(Meters);
-    sender.sendIfMoved(positionRequest.withPosition(meters), positionDeadbands, meters);
+    leader.setControl(positionRequest.withPosition(height.in(Meters)));
   }
 
   @Override
   public void setVoltage(Voltage voltage, boolean ignoreSoftLimits) {
-    sender.send(
-        voltageRequest.withOutput(voltage).withIgnoreSoftwareLimits(ignoreSoftLimits),
-        voltage.in(Volts),
-        ignoreSoftLimits ? 1.0 : 0.0);
+    leader.setControl(
+        voltageRequest.withOutput(voltage).withIgnoreSoftwareLimits(ignoreSoftLimits));
   }
 
   @Override
   public void stop() {
-    sender.send(neutralRequest);
+    leader.setControl(neutralRequest);
   }
 
   @Override
   public void resetPosition(Distance height) {
     leader.setPosition(height.in(Meters));
-  }
-
-  @Override
-  public long getControlSends() {
-    return sender.getSendCount();
   }
 }

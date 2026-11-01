@@ -136,7 +136,6 @@ public class IntakeRollers implements Mechanism {
     Logger.recordOutput("RotatingIntake/Rollers/State", state);
     Logger.recordOutput("RotatingIntake/Rollers/Goal", goal);
     Logger.recordOutput("RotatingIntake/Rollers/HasPiece", hasPiece);
-    Logger.recordOutput("RotatingIntake/Rollers/ControlSends", io.getControlSends());
   }
 
   private void updateDetectors() {

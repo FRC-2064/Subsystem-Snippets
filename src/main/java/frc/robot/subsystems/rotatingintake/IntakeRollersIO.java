@@ -22,8 +22,4 @@ public interface IntakeRollersIO {
   default void setVoltage(Voltage voltage) {}
 
   default void stop() {}
-
-  default long getControlSends() {
-    return 0;
-  }
 }

@@ -18,7 +18,6 @@ import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
-import frc.robot.lib.ControlSender;
 import frc.robot.lib.PhoenixUtil;
 import org.wpilib.units.measure.*;
 
@@ -30,8 +29,6 @@ public class ArmIOTalonFX implements ArmIO {
   private final MotionMagicVoltage positionRequest = new MotionMagicVoltage(0).withEnableFOC(true);
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
-  private final ControlSender sender = new ControlSender(motor);
-  private final double[] positionDeadbands = {SETPOINT_DEADBAND.in(Rotations)};
 
   private final StatusSignal<Angle> position = motor.getPosition();
   private final StatusSignal<AngularVelocity> velocity = motor.getVelocity();
@@ -109,22 +106,16 @@ public class ArmIOTalonFX implements ArmIO {
 
   @Override
   public void setPosition(Angle angle) {
-    double rotations = angle.in(Rotations);
-    sender.sendIfMoved(positionRequest.withPosition(rotations), positionDeadbands, rotations);
+    motor.setControl(positionRequest.withPosition(angle));
   }
 
   @Override
   public void setVoltage(Voltage voltage) {
-    sender.send(voltageRequest.withOutput(voltage), voltage.in(Volts));
+    motor.setControl(voltageRequest.withOutput(voltage));
   }
 
   @Override
   public void stop() {
-    sender.send(neutralRequest);
-  }
-
-  @Override
-  public long getControlSends() {
-    return sender.getSendCount();
+    motor.setControl(neutralRequest);
   }
 }
