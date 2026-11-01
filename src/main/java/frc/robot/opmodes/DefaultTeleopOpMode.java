@@ -6,8 +6,8 @@ import org.wpilib.opmode.Teleop;
 /**
  * Default Teleoperated OpMode.
  *
- * <p>Annotated with {@link Teleop} to enable automatic Driver Station registration.
- * Manages teleop-specific trigger bindings, driver controls, and default mechanism behavior.
+ * <p>Annotated with {@link Teleop} to enable automatic Driver Station registration. Manages
+ * teleop-specific trigger bindings, driver controls, and default mechanism behavior.
  */
 @Teleop(name = "Default Teleop", group = "Competition")
 public class DefaultTeleopOpMode extends PeriodicOpMode {

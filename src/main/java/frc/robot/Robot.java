@@ -1,78 +1,54 @@
 package frc.robot;
 
-import org.littletonrobotics.junction.LoggedRobot;
+import org.littletonrobotics.junction.LogFileUtil;
+import org.littletonrobotics.junction.LoggedOpModeRobot;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
+import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
-import org.wpilib.command3.CommandScheduler;
+import org.wpilib.command3.Scheduler;
 
 /**
- * Main Robot class managing AdvantageKit logging and the Commands v3 OpMode scheduler.
+ * Robot entry point. Starts AdvantageKit logging and runs the Commands v3 scheduler.
  *
- * <p>Instead of a monolithic RobotContainer, robot behaviors and trigger bindings are
- * organized into modular {@link org.wpilib.opmode.OpMode} classes under {@code frc.robot.opmodes}.
+ * <p>OpModes in {@code frc.robot.opmodes} (and subpackages) are discovered automatically from their
+ * annotations and receive this instance in their constructor.
  */
-public class Robot extends LoggedRobot {
+public class Robot extends LoggedOpModeRobot {
+  public Robot() {
+    Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
+    Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
+    Logger.recordMetadata("GitSHA", BuildConstants.GIT_SHA);
+    Logger.recordMetadata("GitDate", BuildConstants.GIT_DATE);
+    Logger.recordMetadata("GitBranch", BuildConstants.GIT_BRANCH);
+    Logger.recordMetadata(
+        "GitDirty",
+        switch (BuildConstants.DIRTY) {
+          case 0 -> "All changes committed";
+          case 1 -> "Uncommitted changes";
+          default -> "Unknown";
+        });
 
-  @Override
-  public void robotInit() {
-    // Record metadata
-    Logger.recordMetadata("ProjectName", "Subsystem-Snippets");
-    Logger.recordMetadata("RuntimeMode", Constants.CURRENT_MODE.toString());
-
-    // Configure AdvantageKit logging receivers
     switch (Constants.CURRENT_MODE) {
-      case REAL:
+      case REAL -> {
         Logger.addDataReceiver(new WPILOGWriter());
         Logger.addDataReceiver(new NT4Publisher());
-        break;
-      case SIM:
-        Logger.addDataReceiver(new NT4Publisher());
-        break;
-      case REPLAY:
-        // Set log path for replay mode if applicable
-        break;
+      }
+      case SIM -> Logger.addDataReceiver(new NT4Publisher());
+      case REPLAY -> {
+        setUseTiming(false);
+        String logPath = LogFileUtil.findReplayLog();
+        Logger.setReplaySource(new WPILOGReader(logPath));
+        Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
+      }
     }
 
-    // Start AdvantageKit logger
     Logger.start();
   }
 
   @Override
   public void robotPeriodic() {
-    // Runs the Commands v3 scheduler (polls triggers, executes active coroutines, manages opmodes)
-    CommandScheduler.getInstance().run();
+    // Runs mechanism periodic callbacks, polls triggers, and resumes command coroutines.
+    Scheduler.getDefault().run();
   }
-
-  @Override
-  public void disabledInit() {}
-
-  @Override
-  public void disabledPeriodic() {}
-
-  @Override
-  public void autonomousInit() {}
-
-  @Override
-  public void autonomousPeriodic() {}
-
-  @Override
-  public void teleopInit() {}
-
-  @Override
-  public void teleopPeriodic() {}
-
-  @Override
-  public void testInit() {
-    CommandScheduler.getInstance().cancelAll();
-  }
-
-  @Override
-  public void testPeriodic() {}
-
-  @Override
-  public void simulationInit() {}
-
-  @Override
-  public void simulationPeriodic() {}
 }

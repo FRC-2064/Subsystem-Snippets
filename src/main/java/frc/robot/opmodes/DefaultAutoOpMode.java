@@ -6,8 +6,8 @@ import org.wpilib.opmode.PeriodicOpMode;
 /**
  * Default Autonomous OpMode.
  *
- * <p>Annotated with {@link Autonomous} to enable automatic Driver Station registration.
- * Manages autonomous coroutine scheduling, trajectory execution, and mechanism coordination.
+ * <p>Annotated with {@link Autonomous} to enable automatic Driver Station registration. Manages
+ * autonomous coroutine scheduling, trajectory execution, and mechanism coordination.
  */
 @Autonomous(name = "Default Auto", group = "Autonomous")
 public class DefaultAutoOpMode extends PeriodicOpMode {

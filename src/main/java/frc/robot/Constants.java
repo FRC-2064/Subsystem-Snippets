@@ -1,12 +1,17 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj.RobotBase;
+import static org.wpilib.units.Units.Milliseconds;
+
+import com.ctre.phoenix6.CANBus;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.units.measure.Time;
 
 /**
- * Global Constants for the Robot application.
+ * Robot-wide constants: execution mode, loop period, and CAN buses.
  *
- * <p>Contains robot mode definitions, loop periods, CAN bus identifiers,
- * and global operational configuration flags.
+ * <p>Mechanism constants live next to each mechanism (for example {@code ElevatorConstants}) so a
+ * snippet can be copied into another robot with its constants.
  */
 public final class Constants {
   private Constants() {}
@@ -16,26 +21,33 @@ public final class Constants {
     /** Running on a physical robot. */
     REAL,
 
-    /** Running in WPILib simulation physics. */
+    /** Running a physics simulation. */
     SIM,
 
     /** Replaying from an AdvantageKit log file. */
     REPLAY
   }
 
-  /** Current robot execution mode. Automatically switches based on environment. */
-  public static final Mode CURRENT_MODE =
-      RobotBase.isReal() ? Mode.REAL : Mode.SIM;
+  /** Mode used when not on a real robot. Change to {@link Mode#REPLAY} to replay a log. */
+  public static final Mode SIM_MODE = Mode.SIM;
 
-  /** Standard robot loop period in seconds (20ms / 50Hz). */
-  public static final double LOOP_PERIOD_SECS = 0.020;
+  /** Current robot execution mode. */
+  public static final Mode CURRENT_MODE = RobotBase.isReal() ? Mode.REAL : SIM_MODE;
 
-  /** CAN Bus Name definitions. */
+  /** Main loop period. Physics sims step by this amount each loop. */
+  public static final Time LOOP_PERIOD = Milliseconds.of(20);
+
+  /** CAN buses. */
   public static final class CAN {
-    public static final String RIO_BUS = "rio";
-    public static final String CANIVORE_BUS = "canivore";
+    private CAN() {}
+
+    /** Systemcore built-in CAN port 0. */
+    public static final CANBus SYSTEMCORE = new CANBus(CANPort.CAN_S0);
+
+    /** CANivore, by name. */
+    public static final CANBus CANIVORE = new CANBus("canivore");
   }
 
-  /** Global telemetry tuning flag (disable during competition matches for optimal loop timing). */
+  /** Global telemetry tuning flag (disable during competition for optimal loop timing). */
   public static final boolean TUNING_MODE = true;
 }

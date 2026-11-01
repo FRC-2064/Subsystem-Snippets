@@ -291,8 +291,6 @@ File: `settings.gradle`
 ```groovy
 import org.gradle.internal.os.OperatingSystem
 
-rootProject.name = "Subsystem-Snippets"
-
 pluginManagement {
     repositories {
         String wpilibYear = '2027_alpha7'
@@ -329,6 +327,8 @@ pluginManagement {
 
 Properties props = System.getProperties();
 props.setProperty("org.gradle.internal.native.headers.unresolved.dependencies.ignore", "true");
+
+rootProject.name = "Subsystem-Snippets"
 ```
 
 File: `.wpilib/wpilib_preferences.json`
