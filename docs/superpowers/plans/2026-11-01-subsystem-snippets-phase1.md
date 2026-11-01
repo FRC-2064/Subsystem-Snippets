@@ -1824,6 +1824,9 @@ public class ArmIOTalonFX implements ArmIO {
     BaseStatusSignal.setUpdateFrequencyForAll(
         FAST_SIGNAL_RATE, position, velocity, appliedVoltage, statorCurrent, supplyCurrent);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature, absolutePosition);
+    // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        FAST_SIGNAL_RATE, encoder.getPosition(), encoder.getVelocity());
     ParentDevice.optimizeBusUtilizationForAll(motor, encoder);
   }
 
@@ -2673,6 +2676,13 @@ public class DoubleArmIOTalonFX implements DoubleArmIO {
         elbowStator,
         elbowSupply);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, shoulderTemp, elbowTemp);
+    // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        FAST_SIGNAL_RATE,
+        shoulderEncoder.getPosition(),
+        shoulderEncoder.getVelocity(),
+        elbowEncoder.getPosition(),
+        elbowEncoder.getVelocity());
     ParentDevice.optimizeBusUtilizationForAll(shoulder, shoulderEncoder, elbow, elbowEncoder);
   }
 
@@ -3522,6 +3532,9 @@ public class IntakePivotIOTalonFX implements IntakePivotIO {
     BaseStatusSignal.setUpdateFrequencyForAll(
         FAST_SIGNAL_RATE, position, velocity, appliedVoltage, statorCurrent, supplyCurrent);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature, absolutePosition);
+    // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        FAST_SIGNAL_RATE, encoder.getPosition(), encoder.getVelocity());
     ParentDevice.optimizeBusUtilizationForAll(motor, encoder);
   }
 
@@ -5523,6 +5536,9 @@ public class HoodIOTalonFX implements HoodIO {
     BaseStatusSignal.setUpdateFrequencyForAll(
         FAST_SIGNAL_RATE, position, velocity, appliedVoltage, statorCurrent, supplyCurrent);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature, absolutePosition);
+    // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        FAST_SIGNAL_RATE, encoder.getPosition(), encoder.getVelocity());
     ParentDevice.optimizeBusUtilizationForAll(motor, encoder);
   }
 
@@ -6161,6 +6177,9 @@ public class TurretIOTalonFX implements TurretIO {
       BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, absoluteB);
       ParentDevice.optimizeBusUtilizationForAll(motor, encoderA, encoderB);
     } else {
+      // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+      BaseStatusSignal.setUpdateFrequencyForAll(
+          FAST_SIGNAL_RATE, encoderA.getPosition(), encoderA.getVelocity());
       ParentDevice.optimizeBusUtilizationForAll(motor, encoderA);
     }
   }

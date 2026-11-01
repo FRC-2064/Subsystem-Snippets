@@ -111,6 +111,9 @@ public class TurretIOTalonFX implements TurretIO {
       BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, absoluteB);
       ParentDevice.optimizeBusUtilizationForAll(motor, encoderA, encoderB);
     } else {
+      // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+      BaseStatusSignal.setUpdateFrequencyForAll(
+          FAST_SIGNAL_RATE, encoderA.getPosition(), encoderA.getVelocity());
       ParentDevice.optimizeBusUtilizationForAll(motor, encoderA);
     }
   }

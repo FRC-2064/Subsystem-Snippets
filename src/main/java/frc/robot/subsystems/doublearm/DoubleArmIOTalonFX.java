@@ -101,6 +101,13 @@ public class DoubleArmIOTalonFX implements DoubleArmIO {
         elbowStator,
         elbowSupply);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, shoulderTemp, elbowTemp);
+    // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        FAST_SIGNAL_RATE,
+        shoulderEncoder.getPosition(),
+        shoulderEncoder.getVelocity(),
+        elbowEncoder.getPosition(),
+        elbowEncoder.getVelocity());
     ParentDevice.optimizeBusUtilizationForAll(shoulder, shoulderEncoder, elbow, elbowEncoder);
   }
 

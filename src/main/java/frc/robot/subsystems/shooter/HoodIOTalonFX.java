@@ -82,6 +82,9 @@ public class HoodIOTalonFX implements HoodIO {
     BaseStatusSignal.setUpdateFrequencyForAll(
         FAST_SIGNAL_RATE, position, velocity, appliedVoltage, statorCurrent, supplyCurrent);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature, absolutePosition);
+    // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        FAST_SIGNAL_RATE, encoder.getPosition(), encoder.getVelocity());
     ParentDevice.optimizeBusUtilizationForAll(motor, encoder);
   }
 
