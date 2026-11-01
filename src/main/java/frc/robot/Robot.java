@@ -1,5 +1,41 @@
 package frc.robot;
 
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.RadiansPerSecond;
+
+import frc.robot.subsystems.arm.Arm;
+import frc.robot.subsystems.arm.ArmIO;
+import frc.robot.subsystems.arm.ArmIOSim;
+import frc.robot.subsystems.arm.ArmIOTalonFX;
+import frc.robot.subsystems.doublearm.DoubleArm;
+import frc.robot.subsystems.doublearm.DoubleArmIO;
+import frc.robot.subsystems.doublearm.DoubleArmIOSim;
+import frc.robot.subsystems.doublearm.DoubleArmIOTalonFX;
+import frc.robot.subsystems.elevator.Elevator;
+import frc.robot.subsystems.elevator.ElevatorIO;
+import frc.robot.subsystems.elevator.ElevatorIOSim;
+import frc.robot.subsystems.elevator.ElevatorIOTalonFX;
+import frc.robot.subsystems.extensionintake.IntakeExtension;
+import frc.robot.subsystems.extensionintake.IntakeExtensionIO;
+import frc.robot.subsystems.extensionintake.IntakeExtensionIOSim;
+import frc.robot.subsystems.extensionintake.IntakeExtensionIOTalonFX;
+import frc.robot.subsystems.rotatingintake.IntakePivot;
+import frc.robot.subsystems.rotatingintake.IntakePivotIO;
+import frc.robot.subsystems.rotatingintake.IntakePivotIOSim;
+import frc.robot.subsystems.rotatingintake.IntakePivotIOTalonFX;
+import frc.robot.subsystems.shooter.Flywheel;
+import frc.robot.subsystems.shooter.FlywheelIO;
+import frc.robot.subsystems.shooter.FlywheelIOSim;
+import frc.robot.subsystems.shooter.FlywheelIOTalonFX;
+import frc.robot.subsystems.shooter.Hood;
+import frc.robot.subsystems.shooter.HoodIO;
+import frc.robot.subsystems.shooter.HoodIOSim;
+import frc.robot.subsystems.shooter.HoodIOTalonFX;
+import frc.robot.subsystems.turret.Turret;
+import frc.robot.subsystems.turret.TurretIO;
+import frc.robot.subsystems.turret.TurretIOSim;
+import frc.robot.subsystems.turret.TurretIOTalonFX;
+import frc.robot.superstructure.Superstructure;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedOpModeRobot;
 import org.littletonrobotics.junction.Logger;
@@ -7,14 +43,30 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.math.geometry.Rotation2d;
 
 /**
- * Robot entry point. Starts AdvantageKit logging and runs the Commands v3 scheduler.
+ * Robot entry point. Starts AdvantageKit logging, builds every mechanism with the IO for the
+ * current mode, and runs the Commands v3 scheduler.
  *
- * <p>OpModes in {@code frc.robot.opmodes} (and subpackages) are discovered automatically from their
- * annotations and receive this instance in their constructor.
+ * <p>This snippet robot carries every example mechanism at once (unique CAN IDs) so they can all be
+ * exercised in simulation. A season robot copies only the packages it needs. OpModes in {@code
+ * frc.robot.opmodes} (and subpackages) are discovered from their annotations and receive this
+ * instance in their constructor.
  */
 public class Robot extends LoggedOpModeRobot {
+  public final Elevator elevator;
+  public final Arm arm;
+  public final DoubleArm doubleArm;
+  public final IntakePivot intakePivot;
+  public final frc.robot.subsystems.rotatingintake.IntakeRollers rotatingIntakeRollers;
+  public final IntakeExtension intakeExtension;
+  public final frc.robot.subsystems.extensionintake.IntakeRollers extensionIntakeRollers;
+  public final Flywheel flywheel;
+  public final Hood hood;
+  public final Turret turret;
+  public final Superstructure superstructure;
+
   public Robot() {
     Logger.recordMetadata("ProjectName", BuildConstants.MAVEN_NAME);
     Logger.recordMetadata("BuildDate", BuildConstants.BUILD_DATE);
@@ -42,8 +94,91 @@ public class Robot extends LoggedOpModeRobot {
         Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
       }
     }
-
     Logger.start();
+
+    var mode = Constants.CURRENT_MODE;
+    elevator =
+        new Elevator(
+            switch (mode) {
+              case REAL -> new ElevatorIOTalonFX();
+              case SIM -> new ElevatorIOSim();
+              case REPLAY -> new ElevatorIO() {};
+            });
+    arm =
+        new Arm(
+            switch (mode) {
+              case REAL -> new ArmIOTalonFX();
+              case SIM -> new ArmIOSim();
+              case REPLAY -> new ArmIO() {};
+            });
+    doubleArm =
+        new DoubleArm(
+            switch (mode) {
+              case REAL -> new DoubleArmIOTalonFX();
+              case SIM -> new DoubleArmIOSim();
+              case REPLAY -> new DoubleArmIO() {};
+            });
+    intakePivot =
+        new IntakePivot(
+            switch (mode) {
+              case REAL -> new IntakePivotIOTalonFX();
+              case SIM -> new IntakePivotIOSim();
+              case REPLAY -> new IntakePivotIO() {};
+            });
+    rotatingIntakeRollers =
+        new frc.robot.subsystems.rotatingintake.IntakeRollers(
+            switch (mode) {
+              case REAL -> new frc.robot.subsystems.rotatingintake.IntakeRollersIOTalonFX();
+              case SIM -> new frc.robot.subsystems.rotatingintake.IntakeRollersIOSim();
+              case REPLAY -> new frc.robot.subsystems.rotatingintake.IntakeRollersIO() {};
+            });
+    intakeExtension =
+        new IntakeExtension(
+            switch (mode) {
+              case REAL -> new IntakeExtensionIOTalonFX();
+              case SIM -> new IntakeExtensionIOSim();
+              case REPLAY -> new IntakeExtensionIO() {};
+            });
+    extensionIntakeRollers =
+        new frc.robot.subsystems.extensionintake.IntakeRollers(
+            switch (mode) {
+              case REAL -> new frc.robot.subsystems.extensionintake.IntakeRollersIOTalonFX();
+              case SIM -> new frc.robot.subsystems.extensionintake.IntakeRollersIOSim();
+              case REPLAY -> new frc.robot.subsystems.extensionintake.IntakeRollersIO() {};
+            });
+    flywheel =
+        new Flywheel(
+            switch (mode) {
+              case REAL -> new FlywheelIOTalonFX();
+              case SIM -> new FlywheelIOSim();
+              case REPLAY -> new FlywheelIO() {};
+            });
+    hood =
+        new Hood(
+            switch (mode) {
+              case REAL -> new HoodIOTalonFX();
+              case SIM -> new HoodIOSim();
+              case REPLAY -> new HoodIO() {};
+            });
+    turret =
+        new Turret(
+            switch (mode) {
+              case REAL -> new TurretIOTalonFX();
+              case SIM -> new TurretIOSim();
+              case REPLAY -> new TurretIO() {};
+            });
+
+    // Placeholder targeting: replace with the drivetrain pose estimate and target position.
+    superstructure =
+        new Superstructure(
+            intakeExtension,
+            extensionIntakeRollers,
+            flywheel,
+            hood,
+            turret,
+            () -> Meters.of(3.0),
+            () -> Rotation2d.fromDegrees(45.0),
+            () -> RadiansPerSecond.zero());
   }
 
   @Override

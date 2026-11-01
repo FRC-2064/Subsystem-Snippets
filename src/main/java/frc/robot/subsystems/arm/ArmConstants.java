@@ -21,8 +21,8 @@ public final class ArmConstants {
 
   // Hardware
   public static final CANBus BUS = Constants.CAN.CANIVORE;
-  public static final int MOTOR_ID = 20;
-  public static final int CANCODER_ID = 21;
+  public static final int MOTOR_ID = 15;
+  public static final int CANCODER_ID = 16;
   public static final boolean MOTOR_INVERTED = false;
   public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
 

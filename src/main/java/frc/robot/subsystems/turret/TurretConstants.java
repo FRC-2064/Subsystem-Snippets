@@ -42,17 +42,17 @@ public final class TurretConstants {
 
   // Hardware
   public static final CANBus BUS = Constants.CAN.CANIVORE;
-  public static final int MOTOR_ID = 70;
+  public static final int MOTOR_ID = 40;
   public static final boolean MOTOR_INVERTED = false;
 
   /** Motor rotations per turret rotation. */
   public static final double GEAR_RATIO = 32.0;
 
   /** Encoder A: the 13T encoder in CRT mode, or the only encoder in single mode. */
-  public static final int ENCODER_A_ID = 71;
+  public static final int ENCODER_A_ID = 41;
 
   /** Encoder B: the 14T encoder (CRT mode only). */
-  public static final int ENCODER_B_ID = 72;
+  public static final int ENCODER_B_ID = 42;
 
   public static final boolean ENCODER_A_CLOCKWISE_POSITIVE = true;
   public static final boolean ENCODER_B_CLOCKWISE_POSITIVE = true;

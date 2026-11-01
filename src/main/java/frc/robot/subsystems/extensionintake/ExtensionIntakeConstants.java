@@ -23,7 +23,7 @@ public final class ExtensionIntakeConstants {
   public static final class Extension {
     private Extension() {}
 
-    public static final int MOTOR_ID = 50;
+    public static final int MOTOR_ID = 30;
     public static final boolean MOTOR_INVERTED = false;
 
     /** Motor rotations per pinion rotation. */
@@ -76,7 +76,7 @@ public final class ExtensionIntakeConstants {
   public static final class Rollers {
     private Rollers() {}
 
-    public static final int MOTOR_ID = 51;
+    public static final int MOTOR_ID = 31;
     public static final boolean MOTOR_INVERTED = false;
     public static final double GEAR_RATIO = 1.5;
 

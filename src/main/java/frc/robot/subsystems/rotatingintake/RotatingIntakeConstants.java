@@ -54,8 +54,8 @@ public final class RotatingIntakeConstants {
   public static final class Pivot {
     private Pivot() {}
 
-    public static final int MOTOR_ID = 40;
-    public static final int CANCODER_ID = 41;
+    public static final int MOTOR_ID = 25;
+    public static final int CANCODER_ID = 26;
     public static final boolean MOTOR_INVERTED = false;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
 
@@ -100,7 +100,7 @@ public final class RotatingIntakeConstants {
   public static final class Rollers {
     private Rollers() {}
 
-    public static final int MOTOR_ID = 42;
+    public static final int MOTOR_ID = 27;
     public static final boolean MOTOR_INVERTED = false;
 
     /** Motor rotations per roller rotation. */

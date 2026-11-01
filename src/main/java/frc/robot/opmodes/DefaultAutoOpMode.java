@@ -1,43 +1,34 @@
 package frc.robot.opmodes;
 
+import static org.wpilib.units.Units.Seconds;
+
+import frc.robot.Robot;
+import frc.robot.superstructure.Superstructure.DesiredState;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
 import org.wpilib.opmode.Autonomous;
 import org.wpilib.opmode.PeriodicOpMode;
 
-/**
- * Default Autonomous OpMode.
- *
- * <p>Annotated with {@link Autonomous} to enable automatic Driver Station registration. Manages
- * autonomous coroutine scheduling, trajectory execution, and mechanism coordination.
- */
+/** Example autonomous: intake for two seconds, then shoot for three. */
 @Autonomous(name = "Default Auto", group = "Autonomous")
 public class DefaultAutoOpMode extends PeriodicOpMode {
+  private final Command routine;
 
-  public DefaultAutoOpMode() {
-    // Autonomous setup and configuration
+  public DefaultAutoOpMode(Robot robot) {
+    routine =
+        Command.sequence(
+                robot.superstructure.request(DesiredState.INTAKE).withTimeout(Seconds.of(2.0)),
+                robot.superstructure.request(DesiredState.SHOOT).withTimeout(Seconds.of(3.0)))
+            .named("Example Auto: Intake Then Shoot");
   }
 
   @Override
   public void start() {
-    // Schedule autonomous coroutines / routine commands
-  }
-
-  @Override
-  public void periodic() {
-    // Periodic autonomous updates if needed
-  }
-
-  @Override
-  public void disabledPeriodic() {
-    // Vision targeting, pre-match calibration, or auto selector previews
+    Scheduler.getDefault().schedule(routine);
   }
 
   @Override
   public void end() {
-    // Executed when autonomous ends
-  }
-
-  @Override
-  public void close() {
-    // Resource cleanup
+    Scheduler.getDefault().cancel(routine);
   }
 }

@@ -32,8 +32,8 @@ public final class ShooterConstants {
   public static final class FlywheelConstants {
     private FlywheelConstants() {}
 
-    public static final int LEADER_ID = 60;
-    public static final int FOLLOWER_ID = 61;
+    public static final int LEADER_ID = 35;
+    public static final int FOLLOWER_ID = 36;
     public static final boolean LEADER_INVERTED = true;
     public static final boolean FOLLOWER_OPPOSED = true;
 
@@ -68,8 +68,8 @@ public final class ShooterConstants {
   public static final class HoodConstants {
     private HoodConstants() {}
 
-    public static final int MOTOR_ID = 62;
-    public static final int CANCODER_ID = 63;
+    public static final int MOTOR_ID = 37;
+    public static final int CANCODER_ID = 38;
     public static final boolean MOTOR_INVERTED = false;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
     public static final Angle CANCODER_OFFSET = Rotations.of(0.0);

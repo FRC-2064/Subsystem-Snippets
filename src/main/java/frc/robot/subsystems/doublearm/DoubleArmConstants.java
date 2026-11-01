@@ -21,10 +21,10 @@ public final class DoubleArmConstants {
 
   // Hardware
   public static final CANBus BUS = Constants.CAN.CANIVORE;
-  public static final int SHOULDER_ID = 30;
-  public static final int SHOULDER_CANCODER_ID = 31;
-  public static final int ELBOW_ID = 32;
-  public static final int ELBOW_CANCODER_ID = 33;
+  public static final int SHOULDER_ID = 20;
+  public static final int SHOULDER_CANCODER_ID = 21;
+  public static final int ELBOW_ID = 22;
+  public static final int ELBOW_CANCODER_ID = 23;
   public static final boolean SHOULDER_INVERTED = false;
   public static final boolean ELBOW_INVERTED = false;
   public static final boolean SHOULDER_CANCODER_CLOCKWISE_POSITIVE = false;

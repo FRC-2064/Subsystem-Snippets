@@ -22,6 +22,7 @@
 - Logging through AdvantageKit only (no SmartDashboard).
 - Example games: Elevator 2025 Reefscape; Arm 2024 Crescendo; Double arm 2023 Charged Up; Rotating intake 2024 Crescendo; Extension intake, Shooter, Turret, Superstructure 2026 REBUILT.
 - All gains, IDs, and setpoints are placeholders; each constants file says so.
+- CAN IDs must be 0–62 (Phoenix 2027). Snippets use: elevator 10–11, arm 15–16, double arm 20–23, rotating intake 25–27, extension intake 30–31, shooter 35–38, turret 40–42.
 
 ## Building in this session
 
@@ -1639,8 +1640,8 @@ public final class ArmConstants {
 
   // Hardware
   public static final CANBus BUS = Constants.CAN.CANIVORE;
-  public static final int MOTOR_ID = 20;
-  public static final int CANCODER_ID = 21;
+  public static final int MOTOR_ID = 15;
+  public static final int CANCODER_ID = 16;
   public static final boolean MOTOR_INVERTED = false;
   public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
   /** Set so the CANcoder reads 0 with the arm level. */
@@ -2246,10 +2247,10 @@ public final class DoubleArmConstants {
 
   // Hardware
   public static final CANBus BUS = Constants.CAN.CANIVORE;
-  public static final int SHOULDER_ID = 30;
-  public static final int SHOULDER_CANCODER_ID = 31;
-  public static final int ELBOW_ID = 32;
-  public static final int ELBOW_CANCODER_ID = 33;
+  public static final int SHOULDER_ID = 20;
+  public static final int SHOULDER_CANCODER_ID = 21;
+  public static final int ELBOW_ID = 22;
+  public static final int ELBOW_CANCODER_ID = 23;
   public static final boolean SHOULDER_INVERTED = false;
   public static final boolean ELBOW_INVERTED = false;
   public static final boolean SHOULDER_CANCODER_CLOCKWISE_POSITIVE = false;
@@ -3323,8 +3324,8 @@ public final class RotatingIntakeConstants {
   public static final class Pivot {
     private Pivot() {}
 
-    public static final int MOTOR_ID = 40;
-    public static final int CANCODER_ID = 41;
+    public static final int MOTOR_ID = 25;
+    public static final int CANCODER_ID = 26;
     public static final boolean MOTOR_INVERTED = false;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
     /** Set so the CANcoder reads 0 with the intake level. */
@@ -3368,7 +3369,7 @@ public final class RotatingIntakeConstants {
   public static final class Rollers {
     private Rollers() {}
 
-    public static final int MOTOR_ID = 42;
+    public static final int MOTOR_ID = 27;
     public static final boolean MOTOR_INVERTED = false;
     /** Motor rotations per roller rotation. */
     public static final double GEAR_RATIO = 2.0;
@@ -4246,7 +4247,7 @@ public final class ExtensionIntakeConstants {
   public static final class Extension {
     private Extension() {}
 
-    public static final int MOTOR_ID = 50;
+    public static final int MOTOR_ID = 30;
     public static final boolean MOTOR_INVERTED = false;
 
     /** Motor rotations per pinion rotation. */
@@ -4298,7 +4299,7 @@ public final class ExtensionIntakeConstants {
   public static final class Rollers {
     private Rollers() {}
 
-    public static final int MOTOR_ID = 51;
+    public static final int MOTOR_ID = 31;
     public static final boolean MOTOR_INVERTED = false;
     public static final double GEAR_RATIO = 1.5;
 
@@ -4872,8 +4873,8 @@ public final class ShooterConstants {
   public static final class FlywheelConstants {
     private FlywheelConstants() {}
 
-    public static final int LEADER_ID = 60;
-    public static final int FOLLOWER_ID = 61;
+    public static final int LEADER_ID = 35;
+    public static final int FOLLOWER_ID = 36;
     public static final boolean LEADER_INVERTED = true;
     public static final boolean FOLLOWER_OPPOSED = true;
     /** Motor rotations per flywheel rotation. */
@@ -4906,8 +4907,8 @@ public final class ShooterConstants {
   public static final class HoodConstants {
     private HoodConstants() {}
 
-    public static final int MOTOR_ID = 62;
-    public static final int CANCODER_ID = 63;
+    public static final int MOTOR_ID = 37;
+    public static final int CANCODER_ID = 38;
     public static final boolean MOTOR_INVERTED = false;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
     public static final Angle CANCODER_OFFSET = Rotations.of(0.0);
@@ -5932,15 +5933,15 @@ public final class TurretConstants {
 
   // Hardware
   public static final CANBus BUS = Constants.CAN.CANIVORE;
-  public static final int MOTOR_ID = 70;
+  public static final int MOTOR_ID = 40;
   public static final boolean MOTOR_INVERTED = false;
   /** Motor rotations per turret rotation. */
   public static final double GEAR_RATIO = 32.0;
 
   /** Encoder A: the 13T encoder in CRT mode, or the only encoder in single mode. */
-  public static final int ENCODER_A_ID = 71;
+  public static final int ENCODER_A_ID = 41;
   /** Encoder B: the 14T encoder (CRT mode only). */
-  public static final int ENCODER_B_ID = 72;
+  public static final int ENCODER_B_ID = 42;
 
   public static final boolean ENCODER_A_CLOCKWISE_POSITIVE = true;
   public static final boolean ENCODER_B_CLOCKWISE_POSITIVE = true;
@@ -7063,10 +7064,10 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
     operator.b().onTrue(robot.elevator.goTo(Elevator.Goal.L2));
     operator.x().onTrue(robot.elevator.goTo(Elevator.Goal.L3));
     operator.y().onTrue(robot.elevator.goTo(Elevator.Goal.L4));
-    operator.povUp().onTrue(robot.elevator.goTo(Elevator.Goal.BARGE));
-    operator.povDown().onTrue(robot.elevator.goTo(Elevator.Goal.STOW));
-    operator.povLeft().onTrue(robot.elevator.goTo(Elevator.Goal.LOWER_ALGAE));
-    operator.povRight().onTrue(robot.elevator.goTo(Elevator.Goal.UPPER_ALGAE));
+    operator.dpadUp().onTrue(robot.elevator.goTo(Elevator.Goal.BARGE));
+    operator.dpadDown().onTrue(robot.elevator.goTo(Elevator.Goal.STOW));
+    operator.dpadLeft().onTrue(robot.elevator.goTo(Elevator.Goal.LOWER_ALGAE));
+    operator.dpadRight().onTrue(robot.elevator.goTo(Elevator.Goal.UPPER_ALGAE));
 
     operator.leftBumper().whileTrue(robot.arm.hold(Arm.Goal.AMP));
     operator.rightBumper().whileTrue(robot.arm.hold(Arm.Goal.SUBWOOFER));
@@ -7229,7 +7230,7 @@ git commit -m "feat: add 2026 superstructure, example OpModes, SysId utility OpM
 ```bash
 cd /home/levi/repos/robotics/Subsystem-Snippets
 export JAVA_HOME=/tmp/claude-1000/-home-levi-repos-robotics-Subsystem-Snippets/ff5d6909-53c9-4487-b7d4-72f2b59745cc/scratchpad/jdk
-timeout 40 ./gradlew simulateJava --console=plain > /tmp/claude-1000/-home-levi-repos-robotics-Subsystem-Snippets/ff5d6909-53c9-4487-b7d4-72f2b59745cc/scratchpad/sim-disabled.log 2>&1; \
+timeout 40 ./gradlew run --console=plain > /tmp/claude-1000/-home-levi-repos-robotics-Subsystem-Snippets/ff5d6909-53c9-4487-b7d4-72f2b59745cc/scratchpad/sim-disabled.log 2>&1; \
 grep -iE "exception|error|Robot program starting|Unhandled" /tmp/claude-1000/-home-levi-repos-robotics-Subsystem-Snippets/ff5d6909-53c9-4487-b7d4-72f2b59745cc/scratchpad/sim-disabled.log | head -40
 ```
 
@@ -7276,7 +7277,7 @@ Add to `Robot` temporarily:
   }
 ```
 
-Run `timeout 45 ./gradlew simulateJava` and grep `SIMCHECK`. Expected at loop 300: elevator and intake extension finished HOMING (AT_GOAL), arm/double arm/pivot/hood/turret AT_GOAL, flywheel IDLE, superstructure IDLING. Expected at loop 900: elevator AT_GOAL at ~60 in, arm/double arm/pivot AT_GOAL, flywheel AT_SPEED or RECOVERING, superstructure SHOOTING_FEED. Anything in FAULT/JAMMED or stuck in HOMING is a bug: debug it (superpowers:systematic-debugging), fix in the relevant task's files, and rebuild. Then remove the patch:
+Run `timeout 45 ./gradlew run` and grep `SIMCHECK`. Expected at loop 300: elevator and intake extension finished HOMING (AT_GOAL), arm/double arm/pivot/hood/turret AT_GOAL, flywheel IDLE, superstructure IDLING. Expected at loop 900: elevator AT_GOAL at ~60 in, arm/double arm/pivot AT_GOAL, flywheel AT_SPEED or RECOVERING, superstructure SHOOTING_FEED. Anything in FAULT/JAMMED or stuck in HOMING is a bug: debug it (superpowers:systematic-debugging), fix in the relevant task's files, and rebuild. Then remove the patch:
 
 ```bash
 git checkout src/main/java/frc/robot/Robot.java
