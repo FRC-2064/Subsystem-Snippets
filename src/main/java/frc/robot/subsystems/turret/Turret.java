@@ -23,8 +23,8 @@ import org.wpilib.util.Alert;
  * 2026 REBUILT-style turret driven by its own state machine.
  *
  * <p>While tracking, the robot-relative target is wrapped to the equivalent angle inside the travel
- * limits closest to the current position, and robot yaw rate is fed forward so the turret
- * counter-rotates as the robot turns.
+ * limits closest to the current position, and the target's angular velocity (relative to the robot)
+ * is fed forward so the turret keeps up with a moving target.
  *
  * <ul>
  *   <li>{@code DISABLED}: robot disabled; motor neutral.
@@ -80,7 +80,7 @@ public class Turret implements Mechanism {
   private State state = State.DISABLED;
   private Goal goal = Goal.CENTER;
   private Supplier<Rotation2d> trackingTarget = () -> Rotation2d.ZERO;
-  private Supplier<AngularVelocity> robotYawRate = () -> RadiansPerSecond.zero();
+  private Supplier<AngularVelocity> trackingVelocity = () -> RadiansPerSecond.zero();
   private Angle heldAngle = null;
   private boolean jammed = false;
   private boolean sysIdActive = false;
@@ -142,12 +142,14 @@ public class Turret implements Mechanism {
 
   /**
    * @param robotRelativeTarget direction to aim, relative to robot forward
-   * @param yawRate robot angular velocity (counter-clockwise positive), fed forward while tracking
+   * @param targetVelocity how fast that robot-relative direction is changing (counter-clockwise
+   *     positive): the target's bearing rate minus the robot's yaw rate. Fed forward while
+   *     tracking.
    */
   public void setTrackingSupplier(
-      Supplier<Rotation2d> robotRelativeTarget, Supplier<AngularVelocity> yawRate) {
+      Supplier<Rotation2d> robotRelativeTarget, Supplier<AngularVelocity> targetVelocity) {
     trackingTarget = robotRelativeTarget;
-    robotYawRate = yawRate;
+    trackingVelocity = targetVelocity;
   }
 
   public Goal getGoal() {
@@ -291,12 +293,12 @@ public class Turret implements Mechanism {
     return new WrapResult(Radians.of(clamped), true);
   }
 
-  /** Counter-rotates against robot yaw while tracking. */
+  /** Moves the turret at the tracked target's angular velocity while tracking. */
   private Voltage feedforward() {
     if (goal != Goal.TRACKING || heldAngle != null) {
       return Volts.zero();
     }
-    return Volts.of(-KV * robotYawRate.get().in(RotationsPerSecond));
+    return Volts.of(KV * trackingVelocity.get().in(RotationsPerSecond));
   }
 
   private void runSysIdVoltage(Voltage voltage) {

@@ -26,13 +26,16 @@ import org.wpilib.units.measure.Time;
  *       appear to be).
  *   <li>Turret angle, flywheel speed, and hood angle come from the virtual target and the shot map.
  *       The solution is invalid if the distance is outside the shot map or did not converge.
+ *   <li>Turret velocity feedforward = rate the virtual target's bearing changes as the turret
+ *       moves, minus the robot's yaw rate (both relative to the field).
  * </ol>
  */
 public final class AimSolver {
   /**
    * @param turretAngle robot-relative turret angle (turret-zero convention applied)
    * @param distance distance to the virtual target
-   * @param yawRate robot yaw rate, for the turret's counter-rotation feedforward
+   * @param turretVelocity robot-relative angular velocity the turret must move at to stay on target
+   *     (bearing rate − yaw rate), for the turret's velocity feedforward
    * @param virtualTarget field position actually aimed at
    */
   public record AimSolution(
@@ -40,7 +43,7 @@ public final class AimSolver {
       Distance distance,
       AngularVelocity flywheelSpeed,
       Angle hoodAngle,
-      AngularVelocity yawRate,
+      AngularVelocity turretVelocity,
       Translation2d virtualTarget,
       boolean valid) {
     /** A solution that never allows a shot. */
@@ -119,6 +122,10 @@ public final class AimSolver {
     Translation2d toTarget = virtualTarget.minus(turretPosition);
     Rotation2d fieldBearing = new Rotation2d(Math.atan2(toTarget.getY(), toTarget.getX()));
     Rotation2d turretAngle = fieldBearing.minus(heading).minus(turretZero);
+    // d/dt of atan2(r) with r = target − turret and dr/dt = −v (the target is fixed).
+    double rangeSquared = toTarget.getX() * toTarget.getX() + toTarget.getY() * toTarget.getY();
+    double bearingRate =
+        rangeSquared > 1e-9 ? (toTarget.getY() * vx - toTarget.getX() * vy) / rangeSquared : 0.0;
 
     ShotParameters shot = shotMap.get(Meters.of(distance));
     boolean inRange =
@@ -129,7 +136,7 @@ public final class AimSolver {
         Meters.of(distance),
         shot.flywheelSpeed(),
         shot.hoodAngle(),
-        RadiansPerSecond.of(fieldVelocity.omega),
+        RadiansPerSecond.of(bearingRate - fieldVelocity.omega),
         virtualTarget,
         converged && inRange);
   }

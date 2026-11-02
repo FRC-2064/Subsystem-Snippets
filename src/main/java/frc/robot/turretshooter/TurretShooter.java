@@ -91,7 +91,7 @@ public class TurretShooter implements Mechanism {
     this.fieldVelocity = fieldVelocity;
     this.target = target;
 
-    turret.setTrackingSupplier(() -> solution.turretAngle(), () -> solution.yawRate());
+    turret.setTrackingSupplier(() -> solution.turretAngle(), () -> solution.turretVelocity());
     flywheel.setTrackingSupplier(() -> solution.flywheelSpeed());
     hood.setTrackingSupplier(() -> solution.hoodAngle());
     turret.setGoal(Turret.Goal.TRACKING);
