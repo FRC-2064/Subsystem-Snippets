@@ -1,8 +1,6 @@
 package frc.robot;
 
-import static org.wpilib.units.Units.Meters;
-import static org.wpilib.units.Units.RadiansPerSecond;
-
+import frc.robot.lib.AllianceFlip;
 import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmIO;
 import frc.robot.subsystems.arm.ArmIOSim;
@@ -11,6 +9,8 @@ import frc.robot.subsystems.doublearm.DoubleArm;
 import frc.robot.subsystems.doublearm.DoubleArmIO;
 import frc.robot.subsystems.doublearm.DoubleArmIOSim;
 import frc.robot.subsystems.doublearm.DoubleArmIOTalonFX;
+import frc.robot.subsystems.drive.Drive;
+import frc.robot.subsystems.drive.TunerConstants;
 import frc.robot.subsystems.elevator.Elevator;
 import frc.robot.subsystems.elevator.ElevatorIO;
 import frc.robot.subsystems.elevator.ElevatorIOSim;
@@ -19,6 +19,14 @@ import frc.robot.subsystems.extensionintake.IntakeExtension;
 import frc.robot.subsystems.extensionintake.IntakeExtensionIO;
 import frc.robot.subsystems.extensionintake.IntakeExtensionIOSim;
 import frc.robot.subsystems.extensionintake.IntakeExtensionIOTalonFX;
+import frc.robot.subsystems.indexer.Indexer;
+import frc.robot.subsystems.indexer.IndexerIO;
+import frc.robot.subsystems.indexer.IndexerIOSim;
+import frc.robot.subsystems.indexer.IndexerIOTalonFX;
+import frc.robot.subsystems.pivotelevator.PivotElevator;
+import frc.robot.subsystems.pivotelevator.PivotElevatorIO;
+import frc.robot.subsystems.pivotelevator.PivotElevatorIOSim;
+import frc.robot.subsystems.pivotelevator.PivotElevatorIOTalonFX;
 import frc.robot.subsystems.rotatingintake.IntakePivot;
 import frc.robot.subsystems.rotatingintake.IntakePivotIO;
 import frc.robot.subsystems.rotatingintake.IntakePivotIOSim;
@@ -36,6 +44,8 @@ import frc.robot.subsystems.turret.TurretIO;
 import frc.robot.subsystems.turret.TurretIOSim;
 import frc.robot.subsystems.turret.TurretIOTalonFX;
 import frc.robot.superstructure.Superstructure;
+import frc.robot.turretshooter.TurretShooter;
+import frc.robot.turretshooter.TurretShooterConstants;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedOpModeRobot;
 import org.littletonrobotics.junction.Logger;
@@ -43,18 +53,18 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
-import org.wpilib.math.geometry.Rotation2d;
 
 /**
  * Robot entry point. Starts AdvantageKit logging, builds every mechanism with the IO for the
  * current mode, and runs the Commands v3 scheduler.
  *
- * <p>This snippet robot carries every example mechanism at once (unique CAN IDs) so they can all be
- * exercised in simulation. A season robot copies only the packages it needs. OpModes in {@code
- * frc.robot.opmodes} (and subpackages) are discovered from their annotations and receive this
- * instance in their constructor.
+ * <p>This snippet robot carries every example mechanism at once (unique CAN IDs per bus) so they
+ * can all be exercised in simulation. A season robot copies only the packages it needs. OpModes in
+ * {@code frc.robot.opmodes} (and subpackages) are discovered from their annotations and receive
+ * this instance in their constructor.
  */
 public class Robot extends LoggedOpModeRobot {
+  public final Drive drive;
   public final Elevator elevator;
   public final Arm arm;
   public final DoubleArm doubleArm;
@@ -65,6 +75,9 @@ public class Robot extends LoggedOpModeRobot {
   public final Flywheel flywheel;
   public final Hood hood;
   public final Turret turret;
+  public final Indexer indexer;
+  public final TurretShooter turretShooter;
+  public final PivotElevator pivotElevator;
   public final Superstructure superstructure;
 
   public Robot() {
@@ -97,6 +110,8 @@ public class Robot extends LoggedOpModeRobot {
     Logger.start();
 
     var mode = Constants.CURRENT_MODE;
+    // CTRE swerve is used in every mode; its state is logged as outputs (not replayed).
+    drive = TunerConstants.createDrivetrain();
     elevator =
         new Elevator(
             switch (mode) {
@@ -167,18 +182,31 @@ public class Robot extends LoggedOpModeRobot {
               case SIM -> new TurretIOSim();
               case REPLAY -> new TurretIO() {};
             });
+    indexer =
+        new Indexer(
+            switch (mode) {
+              case REAL -> new IndexerIOTalonFX();
+              case SIM -> new IndexerIOSim();
+              case REPLAY -> new IndexerIO() {};
+            });
+    pivotElevator =
+        new PivotElevator(
+            switch (mode) {
+              case REAL -> new PivotElevatorIOTalonFX();
+              case SIM -> new PivotElevatorIOSim();
+              case REPLAY -> new PivotElevatorIO() {};
+            });
 
-    // Placeholder targeting: replace with the drivetrain pose estimate and target position.
-    superstructure =
-        new Superstructure(
-            intakeExtension,
-            extensionIntakeRollers,
+    turretShooter =
+        new TurretShooter(
+            turret,
             flywheel,
             hood,
-            turret,
-            () -> Meters.of(3.0),
-            () -> Rotation2d.fromDegrees(45.0),
-            () -> RadiansPerSecond.zero());
+            indexer,
+            drive::getPose,
+            drive::getFieldVelocity,
+            () -> AllianceFlip.apply(TurretShooterConstants.BLUE_HUB));
+    superstructure = new Superstructure(intakeExtension, extensionIntakeRollers, turretShooter);
   }
 
   @Override
