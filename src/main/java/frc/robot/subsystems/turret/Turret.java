@@ -85,6 +85,7 @@ public class Turret implements Mechanism {
   private boolean jammed = false;
   private boolean sysIdActive = false;
   private boolean atGoal = false;
+  private boolean targetReachable = true;
 
   public Turret(TurretIO io) {
     this.io = io;
@@ -165,6 +166,11 @@ public class Turret implements Mechanism {
     return inputs.position;
   }
 
+  /** Whether the last target was inside the travel limits. */
+  public boolean isTargetReachable() {
+    return targetReachable;
+  }
+
   public SysIdRoutine getSysIdRoutine() {
     return sysIdRoutine;
   }
@@ -207,6 +213,7 @@ public class Turret implements Mechanism {
     Logger.processInputs("Turret", inputs);
 
     WrapResult target = target();
+    targetReachable = target.reachable();
     updateDetectors();
     State next = nextState(target);
     if (next != state) {

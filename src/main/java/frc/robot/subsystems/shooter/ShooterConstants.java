@@ -19,14 +19,17 @@ public final class ShooterConstants {
   public static final Frequency FAST_SIGNAL_RATE = Hertz.of(100.0);
   public static final Frequency SLOW_SIGNAL_RATE = Hertz.of(4.0);
 
-  /** Distance to target → flywheel speed and hood angle. Example 2026-style points. */
+  /**
+   * Distance to target → flywheel speed, hood angle, time of flight. Example 2026-style points; the
+   * times of flight are placeholders and must be measured.
+   */
   public static final ShotMap SHOT_MAP =
       new ShotMap()
-          .put(Meters.of(1.5), RPM.of(2600.0), Degrees.of(2.0))
-          .put(Meters.of(2.5), RPM.of(3000.0), Degrees.of(6.0))
-          .put(Meters.of(3.5), RPM.of(3500.0), Degrees.of(10.0))
-          .put(Meters.of(4.5), RPM.of(4000.0), Degrees.of(14.0))
-          .put(Meters.of(5.5), RPM.of(4600.0), Degrees.of(18.0));
+          .put(Meters.of(1.5), RPM.of(2600.0), Degrees.of(2.0), Seconds.of(0.55))
+          .put(Meters.of(2.5), RPM.of(3000.0), Degrees.of(6.0), Seconds.of(0.75))
+          .put(Meters.of(3.5), RPM.of(3500.0), Degrees.of(10.0), Seconds.of(0.95))
+          .put(Meters.of(4.5), RPM.of(4000.0), Degrees.of(14.0), Seconds.of(1.15))
+          .put(Meters.of(5.5), RPM.of(4600.0), Degrees.of(18.0), Seconds.of(1.35));
 
   /** Flywheel constants. */
   public static final class FlywheelConstants {
