@@ -42,7 +42,13 @@ public final class Constants {
   /** The field this robot plays on (AprilTag poses, length, width). */
   public static final Field FIELD = Field.loadField(Fields.FRC_2026_REBUILT_WELDED);
 
-  /** CAN buses. */
+  /**
+   * CAN buses.
+   *
+   * <p>Phoenix simulation puts every bus on one simulated bus, so device IDs must be unique per
+   * device type across all buses or simulated devices collide. The snippets avoid the 2026 swerve
+   * IDs on "Comp" (Talons 12–15 and 22–25, CANcoders 2–5, Pigeon 60).
+   */
   public static final class CAN {
     private CAN() {}
 
