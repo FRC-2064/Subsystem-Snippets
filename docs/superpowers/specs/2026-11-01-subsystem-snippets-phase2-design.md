@@ -54,7 +54,8 @@ frc/robot/
 - `TunerConstants`: 2064's 2026 generated file ported to 2027 packages. Same IDs, gains, and
   geometry (Kraken drive and steer, Pigeon 2 ID 60, 2 in wheels, 6.03:1 drive, 26.09:1 steer,
   ±10.875 in module positions). It stays on its own CANivore named **"Comp"**; CAN IDs are unique
-  per bus, so it does not conflict with Phase 1 snippets on "canivore".
+  per bus on the real robot. Phoenix simulation, however, puts every bus on one simulated bus, so
+  snippet IDs avoid the swerve's IDs (arm 17, double-arm elbow 19, intake pivot 28).
 - `Drive extends SwerveDrivetrain<TalonFX, TalonFX, CANcoder> implements Mechanism`:
   - `Command drive(Supplier<SwerveRequest>)` applies a request every loop.
   - Field-centric teleop request with the 2026 deadbands (10% translation and rotation),
@@ -98,7 +99,10 @@ rotated 90°), latency (0.06 s), and the `ShotMap`.
    virtualTurretPos = turretPos + v·tof. Converged when the distance changes by less than
    `CONVERGENCE_TOLERANCE` (1 cm).
 4. Output `AimSolution(Rotation2d turretAngle (robot-relative), Distance distance,
-   AngularVelocity flywheelSpeed, Angle hoodAngle, AngularVelocity yawFeedforward, boolean valid)`.
+   AngularVelocity flywheelSpeed, Angle hoodAngle, AngularVelocity turretVelocity, Translation2d
+   virtualTarget, boolean valid)`. `turretVelocity` is the virtual target's bearing rate minus the
+   robot's yaw rate; the turret feeds it forward (Phase 1's −yaw-rate feedforward oscillated when
+   the bearing changed from translation).
    Invalid if the distance is outside the shot map's range or the iteration did not converge.
 
 The 2026 table had every time of flight set to 0, which turned the lead off; the new
@@ -117,7 +121,8 @@ The 2026 table had every time of flight set to 0, which turned the lead off; the
 - States: `IDLE`, `AIMING`, `READY`, `FEEDING`, `NO_SHOT`.
   - `NO_SHOT`: solution invalid or turret target unreachable (`turret.isTargetReachable()`);
     the indexer does not feed.
-  - `READY`: turret and hood `atGoal()` and flywheel `atSpeed()`.
+  - `READY`: turret within `AIM_TOLERANCE` (2°, wrapped error to the solution), hood `atGoal()`,
+    flywheel `atSpeed()`. The turret's own 0.5° goal tolerance is for static goals.
   - `FEEDING` is entered only from `READY` while the request is `SHOOT`; it continues while the
     flywheel is `AT_SPEED` or `RECOVERING` (shot dips) and turret/hood stay at goal; it drops back
     to `AIMING` otherwise.
@@ -200,7 +205,9 @@ Pivot, telescope, and wrist routines; the joints not under test hold position wi
 
 ### Simulation (`PivotElevatorDynamics.simulate`)
 
-Coupled model: pivot inertia I(ext) = I_base + m_carriage·(r_carriage + ext)² + m_wrist·(L0 + ext)²;
+Coupled model: pivot inertia I(ext) = I_base + m_carriage·(r_carriage + ext)² + m_wrist·(L0 + ext)²
+plus motor rotor inertia reflected through each joint's gearing (estimated Kraken values; without
+it the telescope responds in ~3 ms and the simulated Talon's current limit limit-cycles);
 gravity as above; telescope m·a = F_motor − (m_carriage + m_wrist)·g·sin(pivot); wrist inertia
 about its axis. Coriolis/centrifugal cross terms are omitted (documented approximation). RK4 with
 substeps and limit clamping, like `DoubleArmDynamics`.

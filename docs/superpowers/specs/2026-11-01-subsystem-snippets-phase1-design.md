@@ -263,6 +263,12 @@ extension intake, its rollers, flywheel, hood, and turret. Differences from 2026
 - Logged through AdvantageKit (`Superstructure/DesiredState`, `Superstructure/State`).
 - The teleop OpMode binds buttons to `superstructure.setDesiredState(...)` via v3 triggers.
 
+## CAN IDs (as built)
+
+Elevator 10–11, arm 17 (CANcoder 16), double arm 20/19 (CANcoders 21/23), rotating intake 28
+(CANcoder 26) and rollers 27, extension intake 30–31, shooter 35–38, turret 40–42. IDs are unique
+across all buses because Phoenix simulation merges buses (see Phase 2).
+
 ## Verification (no unit tests)
 
 - `./gradlew build` succeeds (compilation, Spotless, existing test).
