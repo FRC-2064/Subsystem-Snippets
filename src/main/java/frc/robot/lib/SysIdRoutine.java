@@ -21,7 +21,8 @@ import org.wpilib.units.measure.Voltage;
  *
  * <p>Each test is a command requiring the mechanism. The test state is logged to {@code
  * <name>/SysIdState} through AdvantageKit, and position/velocity/voltage come from the mechanism's
- * logged IO inputs, so the AdvantageKit log loads directly into the SysId tool.
+ * logged IO inputs, so the AdvantageKit log loads directly into the SysId tool. An optional state
+ * logger also receives the state (the drive uses it to write CTRE's SignalLogger).
  */
 public final class SysIdRoutine {
   /** Test direction. Forward is positive voltage. */
@@ -45,6 +46,7 @@ public final class SysIdRoutine {
   private final Runnable stop;
   private final Predicate<Direction> atLimit;
   private final Config config;
+  private final Consumer<String> stateLogger;
 
   /**
    * @param name log prefix, normally the mechanism name
@@ -61,12 +63,28 @@ public final class SysIdRoutine {
       Runnable stop,
       Predicate<Direction> atLimit,
       Config config) {
+    this(name, mechanism, drive, stop, atLimit, config, state -> {});
+  }
+
+  /**
+   * Same as the six-argument constructor, plus a logger that receives every test state string (for
+   * example {@code "quasistatic-forward"}).
+   */
+  public SysIdRoutine(
+      String name,
+      Mechanism mechanism,
+      Consumer<Voltage> drive,
+      Runnable stop,
+      Predicate<Direction> atLimit,
+      Config config,
+      Consumer<String> stateLogger) {
     this.name = name;
     this.mechanism = mechanism;
     this.drive = drive;
     this.stop = stop;
     this.atLimit = atLimit;
     this.config = config;
+    this.stateLogger = stateLogger;
   }
 
   /** Voltage ramps up at the configured rate. */
@@ -123,6 +141,7 @@ public final class SysIdRoutine {
               while (!timer.hasElapsed(config.timeout()) && !atLimit.test(direction)) {
                 drive.accept(voltageAtTime.apply(timer.get()));
                 Logger.recordOutput(name + "/SysIdState", state.toString());
+                stateLogger.accept(state.toString());
                 coroutine.yield();
               }
             })
@@ -130,6 +149,7 @@ public final class SysIdRoutine {
             () -> {
               stop.run();
               Logger.recordOutput(name + "/SysIdState", SysIdRoutineLog.State.NONE.toString());
+              stateLogger.accept(SysIdRoutineLog.State.NONE.toString());
             })
         .named(name + " SysId " + state);
   }

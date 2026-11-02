@@ -3,12 +3,14 @@ package frc.robot;
 import static org.wpilib.units.Units.Milliseconds;
 
 import com.ctre.phoenix6.CANBus;
+import org.wpilib.fields.Field;
+import org.wpilib.fields.Fields;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.units.measure.Time;
 
 /**
- * Robot-wide constants: execution mode, loop period, and CAN buses.
+ * Robot-wide constants: execution mode, loop period, CAN buses, and the field.
  *
  * <p>Mechanism constants live next to each mechanism (for example {@code ElevatorConstants}) so a
  * snippet can be copied into another robot with its constants.
@@ -36,6 +38,9 @@ public final class Constants {
 
   /** Main loop period. Physics sims step by this amount each loop. */
   public static final Time LOOP_PERIOD = Milliseconds.of(20);
+
+  /** The field this robot plays on (AprilTag poses, length, width). */
+  public static final Field FIELD = Field.loadField(Fields.FRC_2026_REBUILT_WELDED);
 
   /** CAN buses. */
   public static final class CAN {
