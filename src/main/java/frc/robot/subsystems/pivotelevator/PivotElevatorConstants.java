@@ -107,6 +107,13 @@ public final class PivotElevatorConstants {
 
   public static final MomentOfInertia WRIST_MOI = KilogramSquareMeters.of(0.05);
 
+  /**
+   * Rotor inertia per motor, for simulation. Not published by WCP; estimated from rotor size (about
+   * 0.2 kg at 2 cm radius for the X60, half that for the X44).
+   */
+  public static final MomentOfInertia KRAKEN_X60_ROTOR_MOI = KilogramSquareMeters.of(4.0e-5);
+
+  public static final MomentOfInertia KRAKEN_X44_ROTOR_MOI = KilogramSquareMeters.of(2.0e-5);
   public static final DCMotor PIVOT_MOTORS = DCMotor.getKrakenX60Foc(2);
   public static final DCMotor TELESCOPE_MOTORS = DCMotor.getKrakenX60Foc(2);
   public static final DCMotor WRIST_MOTOR = DCMotor.getKrakenX44Foc(1);

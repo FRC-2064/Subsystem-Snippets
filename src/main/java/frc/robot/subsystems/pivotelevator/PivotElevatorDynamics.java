@@ -14,8 +14,11 @@ import org.wpilib.units.measure.Voltage;
  * g·[(m_base·r_base + m_carriage·(r_carriage + ext) + m_wrist·(L0 + ext))·cos(pivot) +
  * m_wrist·r_wrist·cos(pivot + wrist)]; wrist torque = m_wrist·g·r_wrist·cos(pivot + wrist).
  *
- * <p>The simulation lets pivot inertia grow with extension but omits Coriolis/centrifugal cross
- * terms; it is good for checking sequencing and state logic, not for tuning.
+ * <p>The simulation lets pivot inertia grow with extension and includes the motors' rotor inertia
+ * reflected through each joint's gearing (without it the light telescope responds in ~3 ms, far
+ * faster than the 20 ms sim step, and the simulated Talon's current limiting misbehaves). It omits
+ * Coriolis/centrifugal cross terms; it is good for checking sequencing and state logic, not for
+ * tuning.
  */
 public final class PivotElevatorDynamics {
   /** Feedforward voltages for the three joints. */
@@ -34,6 +37,14 @@ public final class PivotElevatorDynamics {
   private final double wristMoi = WRIST_MOI.in(KilogramSquareMeters);
   private final double retracted = RETRACTED_LENGTH.in(Meters);
   private final double drumRadius = TELESCOPE_DISTANCE_PER_ROTATION.in(Meters) / (2.0 * Math.PI);
+  private final double pivotRotorInertia =
+      2.0 * KRAKEN_X60_ROTOR_MOI.in(KilogramSquareMeters) * PIVOT_GEAR_RATIO * PIVOT_GEAR_RATIO;
+  private final double telescopeRotorMass =
+      2.0
+          * KRAKEN_X60_ROTOR_MOI.in(KilogramSquareMeters)
+          * Math.pow(TELESCOPE_GEAR_RATIO / drumRadius, 2);
+  private final double wristRotorInertia =
+      KRAKEN_X44_ROTOR_MOI.in(KilogramSquareMeters) * WRIST_GEAR_RATIO * WRIST_GEAR_RATIO;
 
   /** Voltages that hold all three joints still against gravity. */
   public JointVoltages gravityFeedforward(Angle pivot, Distance extension, Angle wrist) {
@@ -99,7 +110,8 @@ public final class PivotElevatorDynamics {
         baseMoi
             + carriageMass * Math.pow(carriageCom + extension, 2)
             + wristMass * reach * reach
-            + wristInertia;
+            + wristInertia
+            + pivotRotorInertia;
     double pivotTorque =
         PIVOT_GEAR_RATIO
             * PIVOT_MOTORS.getTorque(
@@ -120,8 +132,8 @@ public final class PivotElevatorDynamics {
       extensionRate,
       wristRate,
       (pivotTorque - load[0]) / pivotInertia,
-      (telescopeForce - load[1]) / (carriageMass + wristMass),
-      (wristTorque - load[2]) / wristInertia
+      (telescopeForce - load[1]) / (carriageMass + wristMass + telescopeRotorMass),
+      (wristTorque - load[2]) / (wristInertia + wristRotorInertia)
     };
   }
 
