@@ -1,0 +1,145 @@
+package frc.robot.subsystems.pivotelevator;
+
+import static frc.robot.subsystems.pivotelevator.PivotElevatorConstants.*;
+import static org.wpilib.units.Units.*;
+
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.Distance;
+import org.wpilib.units.measure.Voltage;
+
+/**
+ * Gravity feedforward and a coupled physics model for the pivoting elevator.
+ *
+ * <p>Gravity: telescope force = (m_carriage + m_wrist)·g·sin(pivot); pivot torque =
+ * g·[(m_base·r_base + m_carriage·(r_carriage + ext) + m_wrist·(L0 + ext))·cos(pivot) +
+ * m_wrist·r_wrist·cos(pivot + wrist)]; wrist torque = m_wrist·g·r_wrist·cos(pivot + wrist).
+ *
+ * <p>The simulation lets pivot inertia grow with extension but omits Coriolis/centrifugal cross
+ * terms; it is good for checking sequencing and state logic, not for tuning.
+ */
+public final class PivotElevatorDynamics {
+  /** Feedforward voltages for the three joints. */
+  public record JointVoltages(Voltage pivot, Voltage telescope, Voltage wrist) {}
+
+  private static final double GRAVITY = 9.80665;
+  private static final int SIM_SUBSTEPS = 10;
+
+  private final double baseMass = BASE_MASS.in(Kilograms);
+  private final double baseCom = BASE_COM.in(Meters);
+  private final double baseMoi = BASE_MOI.in(KilogramSquareMeters);
+  private final double carriageMass = CARRIAGE_MASS.in(Kilograms);
+  private final double carriageCom = CARRIAGE_COM.in(Meters);
+  private final double wristMass = WRIST_MASS.in(Kilograms);
+  private final double wristCom = WRIST_COM.in(Meters);
+  private final double wristMoi = WRIST_MOI.in(KilogramSquareMeters);
+  private final double retracted = RETRACTED_LENGTH.in(Meters);
+  private final double drumRadius = TELESCOPE_DISTANCE_PER_ROTATION.in(Meters) / (2.0 * Math.PI);
+
+  /** Voltages that hold all three joints still against gravity. */
+  public JointVoltages gravityFeedforward(Angle pivot, Distance extension, Angle wrist) {
+    double[] load = gravity(pivot.in(Radians), extension.in(Meters), wrist.in(Radians));
+    return new JointVoltages(
+        Volts.of(PIVOT_MOTORS.getVoltage(load[0] / PIVOT_GEAR_RATIO, 0.0)),
+        Volts.of(TELESCOPE_MOTORS.getVoltage(load[1] * drumRadius / TELESCOPE_GEAR_RATIO, 0.0)),
+        Volts.of(WRIST_MOTOR.getVoltage(load[2] / WRIST_GEAR_RATIO, 0.0)));
+  }
+
+  /**
+   * Advances the model by dt with RK4, clamping at the joint limits.
+   *
+   * @param state {pivot rad, extension m, wrist rad, pivot rad/s, extension m/s, wrist rad/s}
+   */
+  public double[] simulate(
+      double[] state, double pivotVolts, double telescopeVolts, double wristVolts, double dt) {
+    double h = dt / SIM_SUBSTEPS;
+    double[] x = state.clone();
+    double[] volts = {pivotVolts, telescopeVolts, wristVolts};
+    for (int i = 0; i < SIM_SUBSTEPS; i++) {
+      double[] k1 = derivative(x, volts);
+      double[] k2 = derivative(add(x, k1, h / 2.0), volts);
+      double[] k3 = derivative(add(x, k2, h / 2.0), volts);
+      double[] k4 = derivative(add(x, k3, h), volts);
+      for (int j = 0; j < 6; j++) {
+        x[j] += h / 6.0 * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]);
+      }
+      clamp(x, 0, 3, PIVOT_MIN.in(Radians), PIVOT_MAX.in(Radians));
+      clamp(x, 1, 4, 0.0, MAX_EXTENSION.in(Meters));
+      clamp(x, 2, 5, WRIST_MIN.in(Radians), WRIST_MAX.in(Radians));
+    }
+    return x;
+  }
+
+  /** {pivot torque N·m, telescope force N, wrist torque N·m} needed to hold against gravity. */
+  private double[] gravity(double pivot, double extension, double wrist) {
+    double wristTerm = wristMass * wristCom * Math.cos(pivot + wrist);
+    double armTerm =
+        (baseMass * baseCom
+                + carriageMass * (carriageCom + extension)
+                + wristMass * (retracted + extension))
+            * Math.cos(pivot);
+    return new double[] {
+      GRAVITY * (armTerm + wristTerm),
+      (carriageMass + wristMass) * GRAVITY * Math.sin(pivot),
+      GRAVITY * wristTerm
+    };
+  }
+
+  private double[] derivative(double[] x, double[] volts) {
+    double pivot = x[0];
+    double extension = x[1];
+    double wrist = x[2];
+    double pivotRate = x[3];
+    double extensionRate = x[4];
+    double wristRate = x[5];
+    double[] load = gravity(pivot, extension, wrist);
+
+    double reach = retracted + extension;
+    double wristInertia = wristMoi + wristMass * wristCom * wristCom;
+    double pivotInertia =
+        baseMoi
+            + carriageMass * Math.pow(carriageCom + extension, 2)
+            + wristMass * reach * reach
+            + wristInertia;
+    double pivotTorque =
+        PIVOT_GEAR_RATIO
+            * PIVOT_MOTORS.getTorque(
+                PIVOT_MOTORS.getCurrent(pivotRate * PIVOT_GEAR_RATIO, volts[0]));
+
+    double motorSpeed = extensionRate / drumRadius * TELESCOPE_GEAR_RATIO;
+    double telescopeForce =
+        TELESCOPE_GEAR_RATIO
+            * TELESCOPE_MOTORS.getTorque(TELESCOPE_MOTORS.getCurrent(motorSpeed, volts[1]))
+            / drumRadius;
+
+    double wristTorque =
+        WRIST_GEAR_RATIO
+            * WRIST_MOTOR.getTorque(WRIST_MOTOR.getCurrent(wristRate * WRIST_GEAR_RATIO, volts[2]));
+
+    return new double[] {
+      pivotRate,
+      extensionRate,
+      wristRate,
+      (pivotTorque - load[0]) / pivotInertia,
+      (telescopeForce - load[1]) / (carriageMass + wristMass),
+      (wristTorque - load[2]) / wristInertia
+    };
+  }
+
+  private static double[] add(double[] x, double[] dx, double scale) {
+    double[] out = new double[x.length];
+    for (int i = 0; i < x.length; i++) {
+      out[i] = x[i] + dx[i] * scale;
+    }
+    return out;
+  }
+
+  private static void clamp(double[] x, int position, int velocity, double min, double max) {
+    if (x[position] < min) {
+      x[position] = min;
+      x[velocity] = Math.max(0.0, x[velocity]);
+    } else if (x[position] > max) {
+      x[position] = max;
+      x[velocity] = Math.min(0.0, x[velocity]);
+    }
+  }
+}
