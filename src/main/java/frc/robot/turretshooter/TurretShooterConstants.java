@@ -43,4 +43,11 @@ public final class TurretShooterConstants {
 
   /** Below this turret speed the lead is skipped (2026 value). */
   public static final LinearVelocity MIN_LEAD_SPEED = MetersPerSecond.of(0.05);
+
+  /**
+   * Turret error allowed for a shot. Looser than the turret's own goal tolerance because a moving
+   * target is tracked continuously: 2 degrees is about 12 cm at 3.5 m, and the hub opening is 47
+   * in.
+   */
+  public static final Angle AIM_TOLERANCE = Degrees.of(2.0);
 }

@@ -1,6 +1,7 @@
 package frc.robot.turretshooter;
 
 import static frc.robot.turretshooter.TurretShooterConstants.*;
+import static org.wpilib.units.Units.Degrees;
 
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.shooter.Flywheel;
@@ -13,6 +14,7 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
@@ -25,7 +27,8 @@ import org.wpilib.math.kinematics.ChassisVelocities;
  *       tracks).
  *   <li>{@code NO_SHOT}: requested, but the solution is invalid or the turret cannot reach it.
  *   <li>{@code AIMING}: spinning up and tracking.
- *   <li>{@code READY}: turret and hood at goal, flywheel at speed (request {@code AIM}).
+ *   <li>{@code READY}: turret within {@code AIM_TOLERANCE} of the solution, hood at goal, flywheel
+ *       at speed (request {@code AIM}).
  *   <li>{@code FEEDING}: request {@code SHOOT} and ready; keeps feeding through flywheel dips
  *       between shots, stops if the turret or hood leave tolerance.
  * </ul>
@@ -155,7 +158,9 @@ public class TurretShooter implements Mechanism {
     if (!solution.valid() || !turret.isTargetReachable()) {
       return State.NO_SHOT;
     }
-    boolean aimed = turret.atGoal() && hood.atGoal();
+    double aimError =
+        Math.abs(new Rotation2d(turret.getAngle()).minus(solution.turretAngle()).getDegrees());
+    boolean aimed = aimError <= AIM_TOLERANCE.in(Degrees) && hood.atGoal();
     if (state == State.FEEDING && request == Request.SHOOT && aimed) {
       var flywheelState = flywheel.getState();
       if (flywheelState == Flywheel.State.AT_SPEED || flywheelState == Flywheel.State.RECOVERING) {
