@@ -101,11 +101,13 @@ public class TurretIOTalonFX implements TurretIO {
     }
     BaseStatusSignal.setUpdateFrequencyForAll(
         FAST_SIGNAL_RATE, position, velocity, appliedVoltage, statorCurrent, supplyCurrent);
-    BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature, absoluteA);
+    BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature);
     if (CRT) {
-      BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, absoluteB);
+      // Keep both CRT CANcoders fast so boot seeding and reseed() have minimal inter-sensor skew.
+      BaseStatusSignal.setUpdateFrequencyForAll(FAST_SIGNAL_RATE, absoluteA, absoluteB);
       ParentDevice.optimizeBusUtilizationForAll(motor, encoderA, encoderB);
     } else {
+      BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, absoluteA);
       // The fused Talon reads these CANcoder frames; keep them alive through bus optimization.
       BaseStatusSignal.setUpdateFrequencyForAll(
           FAST_SIGNAL_RATE, encoderA.getPosition(), encoderA.getVelocity());
@@ -129,6 +131,9 @@ public class TurretIOTalonFX implements TurretIO {
     inputs.motorConnected = motor.isConnected();
     inputs.encoderAConnected = encoderA.isConnected();
     inputs.encoderBConnected = !CRT || encoderB.isConnected();
+    if (CRT && motor.hasResetOccurred()) {
+      seeded = false;
+    }
     // Reported before seeding so the position read this loop is never mistaken for absolute.
     inputs.seeded = seeded;
     inputs.position = position.getValue();
@@ -152,8 +157,9 @@ public class TurretIOTalonFX implements TurretIO {
     CrtSolver.solve(CRT_CONFIG, absoluteA.getValue(), absoluteB.getValue())
         .ifPresent(
             angle -> {
-              motor.setPosition(angle);
-              seeded = true;
+              if (motor.setPosition(angle).isOK()) {
+                seeded = true;
+              }
             });
   }
 

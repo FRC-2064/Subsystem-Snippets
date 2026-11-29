@@ -3,10 +3,14 @@ package frc.robot.subsystems.shooter;
 import static frc.robot.subsystems.shooter.ShooterConstants.FlywheelConstants.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -14,6 +18,8 @@ import org.wpilib.math.filter.Debouncer;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2026 REBUILT-style flywheel driven by its own state machine.
@@ -50,6 +56,9 @@ public class Flywheel implements Mechanism {
   private final Alert disconnectedAlert =
       new Alert("flywheel-disconnected", "Flywheel motor disconnected.", Alert.Level.HIGH);
 
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(0.8), Meters.of(0.8));
+  private final LoggedMechanismLigament2d[] spokes = new LoggedMechanismLigament2d[4];
+
   private State state = State.DISABLED;
   private Goal goal = Goal.IDLE;
   private Supplier<AngularVelocity> trackingSupplier = () -> RPM.zero();
@@ -67,6 +76,22 @@ public class Flywheel implements Mechanism {
             this::endSysId,
             this::atSysIdLimit,
             SYSID_CONFIG);
+    LoggedMechanismRoot2d base =
+        mechanism.getRoot("FlywheelBase", Meters.of(0.35), Meters.of(0.15));
+    base.append(
+        new LoggedMechanismLigament2d(
+            "Mount", Meters.of(0.30), Degrees.of(90.0), 5.0, new Color8Bit(Color.DARK_GRAY)));
+    LoggedMechanismRoot2d hub = mechanism.getRoot("FlywheelHub", Meters.of(0.35), Meters.of(0.45));
+    for (int i = 0; i < 4; i++) {
+      spokes[i] =
+          hub.append(
+              new LoggedMechanismLigament2d(
+                  "Spoke" + i,
+                  Inches.of(3.0),
+                  Degrees.of(90.0 * i),
+                  5.0,
+                  new Color8Bit(Color.DARK_GRAY)));
+    }
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
 
@@ -104,11 +129,11 @@ public class Flywheel implements Mechanism {
     return sysIdRoutine;
   }
 
-  /** Starts tracking and finishes once at speed. The flywheel keeps tracking afterwards. */
+  /** Starts tracking and finishes once at speed (or on fault). Keeps tracking afterwards. */
   public Command spinUp() {
     return run(coroutine -> {
           setGoal(Goal.TRACKING);
-          coroutine.waitUntil(this::atSpeed);
+          coroutine.waitUntil(() -> atSpeed() || state == State.FAULT);
         })
         .named("Flywheel Spin Up");
   }
@@ -134,10 +159,11 @@ public class Flywheel implements Mechanism {
     AngularVelocity target = targetVelocity();
     State next = nextState(target);
     boolean shotDetected = false;
+    if (next == State.AT_SPEED) {
+      // Refresh every loop while AT_SPEED so shot detection still works during shoot-on-the-move.
+      atSpeedTargetRpm = target.in(RPM);
+    }
     if (next != state) {
-      if (next == State.AT_SPEED) {
-        atSpeedTargetRpm = target.in(RPM);
-      }
       if (state == State.AT_SPEED && next == State.RECOVERING) {
         boolean dipped = inputs.velocity.in(RPM) < target.in(RPM) - TOLERANCE.in(RPM);
         boolean targetSteady = Math.abs(target.in(RPM) - atSpeedTargetRpm) < TOLERANCE.in(RPM);
@@ -150,7 +176,21 @@ public class Flywheel implements Mechanism {
     }
     applyOutput(target);
 
+    Color8Bit color =
+        switch (state) {
+          case AT_SPEED -> new Color8Bit(Color.CHARTREUSE);
+          case SPINUP -> new Color8Bit(Color.DARK_ORANGE);
+          case RECOVERING -> new Color8Bit(Color.CORAL);
+          case FAULT -> new Color8Bit(Color.CRIMSON);
+          default -> new Color8Bit(Color.DARK_GRAY);
+        };
+    double deg = inputs.position.in(Degrees);
+    for (int i = 0; i < 4; i++) {
+      spokes[i].setAngle(deg + 90.0 * i);
+      spokes[i].setColor(color);
+    }
     disconnectedAlert.set(state == State.FAULT);
+    Mechanism2dCompat.recordOutput("Flywheel/Mechanism2d", mechanism);
     Logger.recordOutput("Flywheel/State", state);
     Logger.recordOutput("Flywheel/Goal", goal);
     Logger.recordOutputMeasure("Flywheel/TargetVelocity", target);
@@ -177,7 +217,12 @@ public class Flywheel implements Mechanism {
     if (atSpeedDebouncer.calculate(inTolerance)) {
       return State.AT_SPEED;
     }
-    return state == State.AT_SPEED || state == State.RECOVERING ? State.RECOVERING : State.SPINUP;
+    // Only treat a steady-target dip as RECOVERING; a large setpoint jump returns to SPINUP so
+    // the coordinator does not keep feeding at the wrong RPM.
+    boolean targetSteady = Math.abs(target.in(RPM) - atSpeedTargetRpm) < TOLERANCE.in(RPM);
+    return (state == State.AT_SPEED || state == State.RECOVERING) && targetSteady
+        ? State.RECOVERING
+        : State.SPINUP;
   }
 
   private void applyOutput(AngularVelocity target) {
@@ -198,16 +243,28 @@ public class Flywheel implements Mechanism {
   }
 
   private void runSysIdVoltage(Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     sysIdActive = true;
     io.setVoltage(voltage);
   }
 
   private void endSysId() {
-    sysIdActive = false;
-    goal = Goal.IDLE;
+    if (sysIdActive) {
+      sysIdActive = false;
+      goal = Goal.IDLE;
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Direction direction) {
-    return inputs.velocity.abs(RPM) >= SYSID_MAX_VELOCITY.in(RPM);
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      return true;
+    }
+    double rpm = inputs.velocity.in(RPM);
+    double maxRpm = SYSID_MAX_VELOCITY.in(RPM);
+    return direction == Direction.FORWARD ? rpm >= maxRpm : rpm <= -maxRpm;
   }
 }

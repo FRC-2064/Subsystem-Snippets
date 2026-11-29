@@ -5,6 +5,7 @@ import static org.wpilib.units.Units.Radians;
 
 import java.util.Optional;
 import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.util.MathUtil;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Distance;
 
@@ -20,11 +21,26 @@ public final class DoubleArmKinematics {
   private final double shoulderLength;
   private final double elbowLength;
   private final boolean elbowUp;
+  private final double shoulderMin;
+  private final double shoulderMax;
+  private final double elbowMin;
+  private final double elbowMax;
 
-  public DoubleArmKinematics(Distance shoulderLength, Distance elbowLength, boolean elbowUp) {
+  public DoubleArmKinematics(
+      Distance shoulderLength,
+      Distance elbowLength,
+      boolean elbowUp,
+      Angle shoulderMin,
+      Angle shoulderMax,
+      Angle elbowMin,
+      Angle elbowMax) {
     this.shoulderLength = shoulderLength.in(Meters);
     this.elbowLength = elbowLength.in(Meters);
     this.elbowUp = elbowUp;
+    this.shoulderMin = shoulderMin.in(Radians);
+    this.shoulderMax = shoulderMax.in(Radians);
+    this.elbowMin = elbowMin.in(Radians);
+    this.elbowMax = elbowMax.in(Radians);
   }
 
   /** End-effector position for the given joint angles. */
@@ -36,7 +52,7 @@ public final class DoubleArmKinematics {
         shoulderLength * Math.sin(shoulder) + elbowLength * Math.sin(absoluteElbow));
   }
 
-  /** Joint angles that reach a point, or empty if the point is out of reach. */
+  /** Joint angles that reach a point inside joint limits, or empty if unreachable. */
   public Optional<JointAngles> inverse(Translation2d point) {
     double x = point.getX();
     double z = point.getY();
@@ -49,9 +65,13 @@ public final class DoubleArmKinematics {
     // A negative relative elbow angle puts the elbow above the shoulder-to-target line.
     double elbow = (elbowUp ? -1.0 : 1.0) * Math.acos(cosElbow);
     double shoulder =
-        Math.atan2(z, x)
-            - Math.atan2(
-                elbowLength * Math.sin(elbow), shoulderLength + elbowLength * Math.cos(elbow));
+        MathUtil.angleModulus(
+            Math.atan2(z, x)
+                - Math.atan2(
+                    elbowLength * Math.sin(elbow), shoulderLength + elbowLength * Math.cos(elbow)));
+    if (shoulder < shoulderMin || shoulder > shoulderMax || elbow < elbowMin || elbow > elbowMax) {
+      return Optional.empty();
+    }
     return Optional.of(new JointAngles(Radians.of(shoulder), Radians.of(elbow)));
   }
 }

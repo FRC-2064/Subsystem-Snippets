@@ -102,9 +102,10 @@ public class Superstructure implements Mechanism {
         turretShooter.setRequest(TurretShooter.Request.IDLE);
       }
       case SHOOTING -> {
-        // Keep the intake pulling fuel toward the indexer while shooting (2026 behaviour).
+        // Keep the intake pulling fuel toward the indexer while shooting (2026 behaviour),
+        // clearing any latched piece state so rollers keep running and future intaking works.
         extension.setGoal(IntakeExtension.Goal.STOW);
-        rollers.setGoal(IntakeRollers.Goal.INTAKE);
+        rollers.setGoal(IntakeRollers.Goal.FEED);
         turretShooter.setRequest(TurretShooter.Request.SHOOT);
       }
       case OUTTAKING -> {

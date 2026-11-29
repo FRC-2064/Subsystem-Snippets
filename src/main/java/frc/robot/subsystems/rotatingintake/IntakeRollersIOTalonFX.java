@@ -23,6 +23,7 @@ public class IntakeRollersIOTalonFX implements IntakeRollersIO {
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
 
+  private final StatusSignal<Angle> position = motor.getPosition();
   private final StatusSignal<AngularVelocity> velocity = motor.getVelocity();
   private final StatusSignal<Voltage> appliedVoltage = motor.getMotorVoltage();
   private final StatusSignal<Current> statorCurrent = motor.getStatorCurrent();
@@ -42,7 +43,7 @@ public class IntakeRollersIOTalonFX implements IntakeRollersIO {
     PhoenixUtil.applyConfig(motor, config);
 
     BaseStatusSignal.setUpdateFrequencyForAll(
-        FAST_SIGNAL_RATE, velocity, appliedVoltage, statorCurrent, supplyCurrent);
+        FAST_SIGNAL_RATE, position, velocity, appliedVoltage, statorCurrent, supplyCurrent);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature);
     ParentDevice.optimizeBusUtilizationForAll(motor);
   }
@@ -50,8 +51,9 @@ public class IntakeRollersIOTalonFX implements IntakeRollersIO {
   @Override
   public void updateInputs(IntakeRollersIOInputs inputs) {
     BaseStatusSignal.refreshAll(
-        velocity, appliedVoltage, statorCurrent, supplyCurrent, temperature);
+        position, velocity, appliedVoltage, statorCurrent, supplyCurrent, temperature);
     inputs.connected = motor.isConnected();
+    inputs.position = position.getValue();
     inputs.velocity = velocity.getValue();
     inputs.appliedVoltage = appliedVoltage.getValue();
     inputs.statorCurrent = statorCurrent.getValue();

@@ -40,7 +40,8 @@ public final class DoubleArmConstants {
   public static final double SHOULDER_GEAR_RATIO = 100.0;
   public static final double ELBOW_GEAR_RATIO = 60.0;
 
-  // Range of motion
+  // Range of motion (elbow ±170° sits 10° from CANcoder's default ±180° discontinuity — do not
+  // rest the elbow past ±180° at boot without shifting AbsoluteSensorDiscontinuityPoint).
   public static final Angle SHOULDER_MIN = Degrees.of(-90.0);
   public static final Angle SHOULDER_MAX = Degrees.of(90.0);
   public static final Angle ELBOW_MIN = Degrees.of(-170.0);
@@ -112,7 +113,7 @@ public final class DoubleArmConstants {
       new SysIdRoutine.Config(Volts.of(0.5).per(Second), Volts.of(3.0), Seconds.of(10.0));
   public static final Angle SYSID_LIMIT_MARGIN = Degrees.of(10.0);
 
-  // Simulation
-  public static final Angle SIM_STARTING_SHOULDER = Degrees.of(-80.0);
-  public static final Angle SIM_STARTING_ELBOW = Degrees.of(150.0);
+  // Simulation (matches STOW: folded upright on the same elbow-up branch as Cartesian goals)
+  public static final Angle SIM_STARTING_SHOULDER = Degrees.of(85.0);
+  public static final Angle SIM_STARTING_ELBOW = Degrees.of(-155.0);
 }

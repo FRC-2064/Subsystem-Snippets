@@ -30,5 +30,7 @@ public interface IntakeExtensionIO {
 
   default void stop() {}
 
-  default void resetPosition(Distance extension) {}
+  default boolean resetPosition(Distance extension) {
+    return true;
+  }
 }

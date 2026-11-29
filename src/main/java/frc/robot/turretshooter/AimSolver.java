@@ -91,7 +91,8 @@ public final class AimSolver {
    */
   public AimSolution solve(
       Pose2d robotPose, ChassisVelocities fieldVelocity, Translation2d target) {
-    Rotation2d heading = robotPose.getRotation();
+    Rotation2d heading =
+        robotPose.getRotation().plus(Rotation2d.fromRadians(fieldVelocity.omega * latencySeconds));
     Translation2d mount = turretOffset.rotateBy(heading);
 
     double vx = fieldVelocity.vx - fieldVelocity.omega * mount.getY();

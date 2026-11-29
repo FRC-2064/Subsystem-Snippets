@@ -70,12 +70,18 @@ public final class TurretConstants {
    */
   public static final Angle CRT_MATCH_TOLERANCE = Rotations.of(0.025);
 
+  /**
+   * Extra margin outside [MIN_ANGLE, MAX_ANGLE] searched by CRT so sensor noise or backlash at
+   * either hardstop does not reject a valid boot angle. Well under the 2.275-rot repeat period.
+   */
+  public static final Angle CRT_SEARCH_MARGIN = Degrees.of(5.0);
+
   public static final CrtSolver.Config CRT_CONFIG =
       new CrtSolver.Config(
           (double) DRIVE_GEAR_TEETH / ENCODER_A_TEETH,
           (double) DRIVE_GEAR_TEETH / ENCODER_B_TEETH,
-          MIN_ANGLE,
-          MAX_ANGLE,
+          MIN_ANGLE.minus(CRT_SEARCH_MARGIN),
+          MAX_ANGLE.plus(CRT_SEARCH_MARGIN),
           CRT_MATCH_TOLERANCE);
 
   // Current limits

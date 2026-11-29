@@ -3,11 +3,15 @@ package frc.robot.subsystems.arm;
 import static frc.robot.subsystems.arm.ArmConstants.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -16,6 +20,8 @@ import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2024 Crescendo-style single-jointed arm (shooter pivot / amp arm) driven by its own state
@@ -71,6 +77,10 @@ public class Arm implements Mechanism {
   private final Alert jammedAlert =
       new Alert("arm-jammed", "Arm jammed. Set a new goal to retry.", Alert.Level.HIGH);
 
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(1.5), Meters.of(1.5));
+  private final LoggedMechanismLigament2d targetLigament;
+  private final LoggedMechanismLigament2d measuredLigament;
+
   private State state = State.DISABLED;
   private Goal goal = Goal.STOW;
   private Supplier<Angle> trackingSupplier = () -> Goal.STOW.angle;
@@ -85,6 +95,19 @@ public class Arm implements Mechanism {
     sysIdRoutine =
         new SysIdRoutine(
             "Arm", this, this::runSysIdVoltage, this::endSysId, this::atSysIdLimit, SYSID_CONFIG);
+    LoggedMechanismRoot2d tower = mechanism.getRoot("Tower", Meters.of(0.60), Meters.of(0.15));
+    tower.append(
+        new LoggedMechanismLigament2d(
+            "Support", Meters.of(0.30), Degrees.of(90.0), 6.0, new Color8Bit(Color.DARK_GRAY)));
+    LoggedMechanismRoot2d pivot = mechanism.getRoot("ArmPivot", Meters.of(0.60), Meters.of(0.45));
+    targetLigament =
+        pivot.append(
+            new LoggedMechanismLigament2d(
+                "Target", ARM_LENGTH, Goal.STOW.angle, 3.0, new Color8Bit(Color.DARK_GRAY)));
+    measuredLigament =
+        pivot.append(
+            new LoggedMechanismLigament2d(
+                "Measured", ARM_LENGTH, SIM_STARTING_ANGLE, 6.0, new Color8Bit(Color.CYAN)));
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -133,7 +156,7 @@ public class Arm implements Mechanism {
   public Command goTo(Goal target) {
     return run(coroutine -> {
           setGoal(target);
-          coroutine.waitUntil(this::atGoal);
+          coroutine.waitUntil(() -> atGoal() || state == State.JAMMED || state == State.FAULT);
         })
         .named("Arm GoTo " + target);
   }
@@ -176,11 +199,16 @@ public class Arm implements Mechanism {
     atGoal = state == State.AT_GOAL;
     applyOutput();
 
+    Angle target = targetAngle();
+    measuredLigament.setAngle(inputs.position);
+    targetLigament.setAngle(target);
+
     disconnectedAlert.set(state == State.FAULT);
     jammedAlert.set(state == State.JAMMED);
+    Mechanism2dCompat.recordOutput("Arm/Mechanism2d", mechanism);
     Logger.recordOutput("Arm/State", state);
     Logger.recordOutput("Arm/Goal", goal);
-    Logger.recordOutputMeasure("Arm/TargetAngle", targetAngle());
+    Logger.recordOutputMeasure("Arm/TargetAngle", target);
     Logger.recordOutput("Arm/AtGoal", atGoal);
   }
 
@@ -240,16 +268,26 @@ public class Arm implements Mechanism {
   // ---------------------------------------------------------------- SysId hooks
 
   private void runSysIdVoltage(Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     sysIdActive = true;
     io.setVoltage(voltage);
   }
 
   private void endSysId() {
-    sysIdActive = false;
-    heldAngle = inputs.position;
+    if (sysIdActive) {
+      sysIdActive = false;
+      heldAngle = inputs.position;
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Direction direction) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      return true;
+    }
     double radians = inputs.position.in(Radians);
     double margin = SYSID_LIMIT_MARGIN.in(Radians);
     return direction == Direction.FORWARD

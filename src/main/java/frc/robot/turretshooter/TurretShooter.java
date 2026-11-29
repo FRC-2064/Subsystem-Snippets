@@ -2,20 +2,26 @@ package frc.robot.turretshooter;
 
 import static frc.robot.turretshooter.TurretShooterConstants.*;
 import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.Radians;
 
 import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.shooter.Flywheel;
 import frc.robot.subsystems.shooter.Hood;
 import frc.robot.subsystems.shooter.ShooterConstants;
 import frc.robot.subsystems.turret.Turret;
+import frc.robot.subsystems.turret.TurretConstants;
 import frc.robot.turretshooter.AimSolver.AimSolution;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
@@ -70,6 +76,7 @@ public class TurretShooter implements Mechanism {
           MIN_LEAD_SPEED);
 
   private AimSolution solution = AimSolution.none();
+  private long solutionTimestamp = Long.MIN_VALUE;
   private Request request = Request.IDLE;
   private State state = null;
 
@@ -94,9 +101,12 @@ public class TurretShooter implements Mechanism {
     this.fieldVelocity = fieldVelocity;
     this.target = target;
 
-    turret.setTrackingSupplier(() -> solution.turretAngle(), () -> solution.turretVelocity());
-    flywheel.setTrackingSupplier(() -> solution.flywheelSpeed());
-    hood.setTrackingSupplier(() -> solution.hoodAngle());
+    // Suppliers call currentSolution() so mechanisms whose periodic runs earlier still get this
+    // loop's solution (computed once per AdvantageKit timestamp).
+    turret.setTrackingSupplier(
+        () -> currentSolution().turretAngle(), () -> currentSolution().turretVelocity());
+    flywheel.setTrackingSupplier(() -> currentSolution().flywheelSpeed());
+    hood.setTrackingSupplier(() -> currentSolution().hoodAngle());
     turret.setGoal(Turret.Goal.TRACKING);
 
     getRegisteredScheduler().addPeriodic(this::periodic);
@@ -133,33 +143,81 @@ public class TurretShooter implements Mechanism {
         .named("TurretShooter " + desired);
   }
 
-  private void periodic() {
-    solution = aimSolver.solve(robotPose.get(), fieldVelocity.get(), target.get());
+  private AimSolution currentSolution() {
+    long now = Logger.getTimestamp();
+    if (now != solutionTimestamp) {
+      solutionTimestamp = now;
+      solution = aimSolver.solve(robotPose.get(), fieldVelocity.get(), target.get());
+    }
+    return solution;
+  }
 
-    State next = nextState();
+  private void periodic() {
+    AimSolution current = currentSolution();
+
+    State next = nextState(current);
     if (next != state) {
       enter(next);
       state = next;
     }
 
+    Pose2d pose = robotPose.get();
+    Rotation2d fieldTargetHeading =
+        pose.getRotation().plus(TURRET_ZERO).plus(current.turretAngle());
+    Rotation2d actualTurretYaw =
+        pose.getRotation().plus(TURRET_ZERO).plus(new Rotation2d(turret.getAngle()));
+    double hoodElevationRad = hood.getAngle().in(Radians);
+    Translation2d turretFieldXy =
+        pose.getTranslation().plus(TURRET_OFFSET.rotateBy(pose.getRotation()));
+    Translation3d turretOrigin =
+        new Translation3d(turretFieldXy.getX(), turretFieldXy.getY(), TURRET_HEIGHT.in(Meters));
+    double stickLength = AIM_STICK_LENGTH.in(Meters);
+    Translation3d aimTip =
+        turretOrigin.plus(
+            new Translation3d(
+                stickLength * Math.cos(hoodElevationRad) * actualTurretYaw.getCos(),
+                stickLength * Math.cos(hoodElevationRad) * actualTurretYaw.getSin(),
+                stickLength * Math.sin(hoodElevationRad)));
+    Pose3d turretPose3d =
+        new Pose3d(
+            turretOrigin, new Rotation3d(0.0, -hoodElevationRad, actualTurretYaw.getRadians()));
+    Translation3d virtualTarget3d =
+        new Translation3d(
+            current.virtualTarget().getX(),
+            current.virtualTarget().getY(),
+            TURRET_HEIGHT.in(Meters));
+
     Logger.recordOutput("TurretShooter/State", state);
     Logger.recordOutput("TurretShooter/Request", request);
-    Logger.recordOutput("TurretShooter/SolutionValid", solution.valid());
-    Logger.recordOutputMeasure("TurretShooter/Distance", solution.distance());
+    Logger.recordOutput("TurretShooter/SolutionValid", current.valid());
+    Logger.recordOutputMeasure("TurretShooter/Distance", current.distance());
     Logger.recordOutput(
-        "TurretShooter/VirtualTarget",
-        new Pose2d(solution.virtualTarget(), solution.turretAngle()));
+        "TurretShooter/VirtualTarget", new Pose2d(current.virtualTarget(), fieldTargetHeading));
+    Logger.recordOutput("TurretShooter/TurretPose", turretPose3d);
+    Logger.recordOutput("TurretShooter/AimLine", new Translation3d[] {turretOrigin, aimTip});
+    Logger.recordOutput(
+        "TurretShooter/TargetLine", new Translation3d[] {turretOrigin, virtualTarget3d});
   }
 
-  private State nextState() {
+  private State nextState(AimSolution current) {
     if (request == Request.IDLE) {
       return State.IDLE;
     }
-    if (!solution.valid() || !turret.isTargetReachable()) {
+    var turretState = turret.getState();
+    boolean turretHealthy =
+        turretState == Turret.State.MOVING || turretState == Turret.State.AT_GOAL;
+    boolean reachable =
+        Turret.wrap(
+                current.turretAngle(),
+                turret.getAngle(),
+                TurretConstants.MIN_ANGLE,
+                TurretConstants.MAX_ANGLE)
+            .reachable();
+    if (!current.valid() || !reachable || !turretHealthy) {
       return State.NO_SHOT;
     }
     double aimError =
-        Math.abs(new Rotation2d(turret.getAngle()).minus(solution.turretAngle()).getDegrees());
+        Math.abs(new Rotation2d(turret.getAngle()).minus(current.turretAngle()).getDegrees());
     boolean aimed = aimError <= AIM_TOLERANCE.in(Degrees) && hood.atGoal();
     if (state == State.FEEDING && request == Request.SHOOT && aimed) {
       var flywheelState = flywheel.getState();

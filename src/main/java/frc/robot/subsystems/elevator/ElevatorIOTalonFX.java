@@ -119,7 +119,7 @@ public class ElevatorIOTalonFX implements ElevatorIO {
   }
 
   @Override
-  public void resetPosition(Distance height) {
-    leader.setPosition(height.in(Meters));
+  public boolean resetPosition(Distance height) {
+    return leader.setPosition(height.in(Meters)).isOK();
   }
 }

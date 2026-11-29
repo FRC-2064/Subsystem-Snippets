@@ -3,6 +3,7 @@ package frc.robot.subsystems.doublearm;
 import static frc.robot.subsystems.doublearm.DoubleArmConstants.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
@@ -11,6 +12,9 @@ import frc.robot.subsystems.doublearm.DoubleArmKinematics.JointAngles;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -20,6 +24,8 @@ import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2023 Charged Up-style double-jointed arm driven by its own state machine.
@@ -40,7 +46,7 @@ import org.wpilib.util.Alert;
 public class DoubleArm implements Mechanism {
   /** Named poses. Points are (x forward, z up) from the shoulder pivot. */
   public enum Goal {
-    STOW(new JointAngles(Degrees.of(-80.0), Degrees.of(150.0))),
+    STOW(new JointAngles(Degrees.of(85.0), Degrees.of(-155.0))),
     GROUND_CUBE(new Translation2d(Inches.of(32.0), Inches.of(-20.0))),
     GROUND_CONE(new Translation2d(Inches.of(34.0), Inches.of(-18.0))),
     SUBSTATION(new Translation2d(Inches.of(28.0), Inches.of(20.0))),
@@ -87,7 +93,14 @@ public class DoubleArm implements Mechanism {
   private final DoubleArmIO io;
   private final DoubleArmIOInputsAutoLogged inputs = new DoubleArmIOInputsAutoLogged();
   private final DoubleArmKinematics kinematics =
-      new DoubleArmKinematics(SHOULDER_LENGTH, ELBOW_LENGTH, ELBOW_UP);
+      new DoubleArmKinematics(
+          SHOULDER_LENGTH,
+          ELBOW_LENGTH,
+          ELBOW_UP,
+          SHOULDER_MIN,
+          SHOULDER_MAX,
+          ELBOW_MIN,
+          ELBOW_MAX);
   private final DoubleArmDynamics dynamics = new DoubleArmDynamics();
   private final SysIdRoutine shoulderSysId;
   private final SysIdRoutine elbowSysId;
@@ -108,6 +121,12 @@ public class DoubleArm implements Mechanism {
           "doublearm-unreachable",
           "Double arm goal is out of reach; holding last target.",
           Alert.Level.MEDIUM);
+
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(2.5), Meters.of(2.0));
+  private final LoggedMechanismLigament2d targetShoulderLigament;
+  private final LoggedMechanismLigament2d targetElbowLigament;
+  private final LoggedMechanismLigament2d measuredShoulderLigament;
+  private final LoggedMechanismLigament2d measuredElbowLigament;
 
   private State state = State.DISABLED;
   private Goal goal = Goal.STOW;
@@ -140,6 +159,41 @@ public class DoubleArm implements Mechanism {
             this::endSysId,
             direction -> atSysIdLimit(Joint.ELBOW, direction),
             SYSID_CONFIG);
+    LoggedMechanismRoot2d base =
+        mechanism.getRoot("ShoulderBase", Meters.of(1.15), Meters.of(0.15));
+    base.append(
+        new LoggedMechanismLigament2d(
+            "Pedestal", Meters.of(0.40), Degrees.of(90.0), 6.0, new Color8Bit(Color.DARK_GRAY)));
+    LoggedMechanismRoot2d shoulderRoot =
+        mechanism.getRoot("ShoulderPivot", Meters.of(1.15), Meters.of(0.55));
+    targetShoulderLigament =
+        shoulderRoot.append(
+            new LoggedMechanismLigament2d(
+                "TargetShoulder",
+                SHOULDER_LENGTH,
+                Goal.STOW.joints.shoulder(),
+                3.0,
+                new Color8Bit(Color.DARK_GRAY)));
+    targetElbowLigament =
+        targetShoulderLigament.append(
+            new LoggedMechanismLigament2d(
+                "TargetElbow",
+                ELBOW_LENGTH,
+                Goal.STOW.joints.elbow(),
+                3.0,
+                new Color8Bit(Color.DARK_GRAY)));
+    measuredShoulderLigament =
+        shoulderRoot.append(
+            new LoggedMechanismLigament2d(
+                "MeasuredShoulder",
+                SHOULDER_LENGTH,
+                SIM_STARTING_SHOULDER,
+                7.0,
+                new Color8Bit(Color.FIRST_BLUE)));
+    measuredElbowLigament =
+        measuredShoulderLigament.append(
+            new LoggedMechanismLigament2d(
+                "MeasuredElbow", ELBOW_LENGTH, SIM_STARTING_ELBOW, 5.0, new Color8Bit(Color.CYAN)));
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -195,7 +249,7 @@ public class DoubleArm implements Mechanism {
   public Command goTo(Goal target) {
     return run(coroutine -> {
           setGoal(target);
-          coroutine.waitUntil(this::atGoal);
+          coroutine.waitUntil(() -> atGoal() || state == State.JAMMED || state == State.FAULT);
         })
         .named("DoubleArm GoTo " + target);
   }
@@ -232,9 +286,15 @@ public class DoubleArm implements Mechanism {
     atGoal = state == State.AT_GOAL;
     applyOutput(target);
 
+    targetShoulderLigament.setAngle(target.shoulder());
+    targetElbowLigament.setAngle(target.elbow());
+    measuredShoulderLigament.setAngle(inputs.shoulderPosition);
+    measuredElbowLigament.setAngle(inputs.elbowPosition);
+
     disconnectedAlert.set(state == State.FAULT);
     jammedAlert.set(state == State.JAMMED);
     unreachableAlert.set(unreachable);
+    Mechanism2dCompat.recordOutput("DoubleArm/Mechanism2d", mechanism);
     Logger.recordOutput("DoubleArm/State", state);
     Logger.recordOutput("DoubleArm/Goal", goal);
     Logger.recordOutputMeasure("DoubleArm/TargetShoulder", target.shoulder());
@@ -342,6 +402,10 @@ public class DoubleArm implements Mechanism {
   // ---------------------------------------------------------------- SysId hooks
 
   private void runSysIdVoltage(Joint joint, Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     if (sysIdJoint == null) {
       sysIdJoint = joint;
       sysIdHold = getAngles();
@@ -354,11 +418,17 @@ public class DoubleArm implements Mechanism {
   }
 
   private void endSysId() {
-    sysIdJoint = null;
-    heldTarget = getAngles();
+    if (sysIdJoint != null) {
+      sysIdJoint = null;
+      heldTarget = getAngles();
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Joint joint, Direction direction) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      return true;
+    }
     Angle position = joint == Joint.SHOULDER ? inputs.shoulderPosition : inputs.elbowPosition;
     Angle min = joint == Joint.SHOULDER ? SHOULDER_MIN : ELBOW_MIN;
     Angle max = joint == Joint.SHOULDER ? SHOULDER_MAX : ELBOW_MAX;

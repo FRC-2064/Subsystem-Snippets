@@ -3,6 +3,7 @@ package frc.robot.subsystems.pivotelevator;
 import static frc.robot.subsystems.pivotelevator.PivotElevatorConstants.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
@@ -11,6 +12,9 @@ import frc.robot.subsystems.pivotelevator.PivotElevatorKinematics.JointPose;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -21,6 +25,8 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2025 Reefscape-style pivoting elevator (pivot + telescope + wrist, 2910 2025 style) driven by its
@@ -47,16 +53,16 @@ public class PivotElevator implements Mechanism {
   public enum Goal {
     STOW(new JointPose(Degrees.of(85.0), Inches.of(0.0), Degrees.of(0.0))),
     CORAL_STATION(new JointPose(Degrees.of(60.0), Inches.of(2.0), Degrees.of(-30.0))),
-    GROUND_INTAKE(new JointPose(Degrees.of(0.0), Inches.of(14.0), Degrees.of(-60.0))),
-    L1(new JointPose(Degrees.of(30.0), Inches.of(0.0), Degrees.of(0.0))),
-    L2(new JointPose(Degrees.of(85.0), Inches.of(4.0), Degrees.of(35.0))),
-    L3(new JointPose(Degrees.of(85.0), Inches.of(18.0), Degrees.of(35.0))),
-    L4(new JointPose(Degrees.of(88.0), Inches.of(40.0), Degrees.of(50.0))),
-    LOWER_ALGAE(new JointPose(Degrees.of(80.0), Inches.of(12.0), Degrees.of(0.0))),
-    UPPER_ALGAE(new JointPose(Degrees.of(82.0), Inches.of(26.0), Degrees.of(0.0))),
+    GROUND_INTAKE(new JointPose(Degrees.of(0.0), Inches.of(14.0), Degrees.of(-45.0))),
+    L1(new JointPose(Degrees.of(30.0), Inches.of(0.0), Degrees.of(-30.0))),
+    L2(new JointPose(Degrees.of(85.0), Inches.of(4.0), Degrees.of(-110.0))),
+    L3(new JointPose(Degrees.of(85.0), Inches.of(18.0), Degrees.of(-110.0))),
+    L4(new JointPose(Degrees.of(88.0), Inches.of(40.0), Degrees.of(-115.0))),
+    LOWER_ALGAE(new JointPose(Degrees.of(80.0), Inches.of(12.0), Degrees.of(-80.0))),
+    UPPER_ALGAE(new JointPose(Degrees.of(82.0), Inches.of(26.0), Degrees.of(-80.0))),
     /** Cartesian example: wrist axis 30 in forward, 2 in below the pivot, end effector at -10°. */
     PROCESSOR(new Translation2d(Inches.of(30.0), Inches.of(-2.0)), Degrees.of(-10.0)),
-    BARGE(new JointPose(Degrees.of(95.0), Inches.of(48.0), Degrees.of(60.0))),
+    BARGE(new JointPose(Degrees.of(95.0), Inches.of(48.0), Degrees.of(-35.0))),
     /** Follows the point and angle from {@link #setTrackingSupplier}. */
     TRACKING();
 
@@ -105,7 +111,15 @@ public class PivotElevator implements Mechanism {
   private final PivotElevatorIO io;
   private final PivotElevatorIOInputsAutoLogged inputs = new PivotElevatorIOInputsAutoLogged();
   private final PivotElevatorKinematics kinematics =
-      new PivotElevatorKinematics(RETRACTED_LENGTH, MAX_EXTENSION, MAX_HEIGHT, MAX_REACH);
+      new PivotElevatorKinematics(
+          RETRACTED_LENGTH,
+          MAX_EXTENSION,
+          MAX_HEIGHT,
+          MAX_REACH,
+          PIVOT_MIN,
+          PIVOT_MAX,
+          WRIST_MIN,
+          WRIST_MAX);
   private final PivotElevatorDynamics dynamics = new PivotElevatorDynamics();
   private final SysIdRoutine pivotSysId;
   private final SysIdRoutine telescopeSysId;
@@ -134,6 +148,15 @@ public class PivotElevator implements Mechanism {
           "pivotelevator-unreachable",
           "Pivot elevator goal is out of reach; holding last target.",
           Alert.Level.MEDIUM);
+
+  // Side-profile stick visualization (XZ plane on AdvantageScope 3D Field, origin = bottom-center).
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(2.5), Meters.of(2.5));
+  private final LoggedMechanismLigament2d targetPivotLigament;
+  private final LoggedMechanismLigament2d targetTelescopeLigament;
+  private final LoggedMechanismLigament2d targetWristLigament;
+  private final LoggedMechanismLigament2d measuredPivotLigament;
+  private final LoggedMechanismLigament2d measuredTelescopeLigament;
+  private final LoggedMechanismLigament2d measuredWristLigament;
 
   private State state = State.DISABLED;
   private Goal goal = Goal.STOW;
@@ -177,6 +200,60 @@ public class PivotElevator implements Mechanism {
             this::endSysId,
             direction -> atSysIdLimit(Joint.WRIST, direction),
             WRIST_SYSID);
+    LoggedMechanismRoot2d base = mechanism.getRoot("PivotBase", Meters.of(1.25), Meters.of(0.15));
+    base.append(
+        new LoggedMechanismLigament2d(
+            "Stanchion", Meters.of(0.20), Degrees.of(90.0), 6.0, new Color8Bit(Color.DARK_GRAY)));
+    LoggedMechanismRoot2d pivotRoot =
+        mechanism.getRoot("PivotAxis", Meters.of(1.25), Meters.of(0.35));
+    targetPivotLigament =
+        pivotRoot.append(
+            new LoggedMechanismLigament2d(
+                "TargetBase",
+                RETRACTED_LENGTH,
+                Goal.STOW.pose.pivot(),
+                3.0,
+                new Color8Bit(Color.DARK_GRAY)));
+    targetTelescopeLigament =
+        targetPivotLigament.append(
+            new LoggedMechanismLigament2d(
+                "TargetTelescope",
+                Meters.zero(),
+                Degrees.zero(),
+                3.0,
+                new Color8Bit(Color.DARK_GRAY)));
+    targetWristLigament =
+        targetTelescopeLigament.append(
+            new LoggedMechanismLigament2d(
+                "TargetWrist",
+                Inches.of(12.0),
+                Goal.STOW.pose.wrist(),
+                3.0,
+                new Color8Bit(Color.DARK_GRAY)));
+    measuredPivotLigament =
+        pivotRoot.append(
+            new LoggedMechanismLigament2d(
+                "MeasuredBase",
+                RETRACTED_LENGTH,
+                SIM_STARTING_PIVOT,
+                7.0,
+                new Color8Bit(Color.FIRST_BLUE)));
+    measuredTelescopeLigament =
+        measuredPivotLigament.append(
+            new LoggedMechanismLigament2d(
+                "MeasuredTelescope",
+                Meters.zero(),
+                Degrees.zero(),
+                5.0,
+                new Color8Bit(Color.CYAN)));
+    measuredWristLigament =
+        measuredTelescopeLigament.append(
+            new LoggedMechanismLigament2d(
+                "MeasuredWrist",
+                Inches.of(12.0),
+                SIM_STARTING_WRIST,
+                5.0,
+                new Color8Bit(Color.DARK_ORANGE)));
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -243,7 +320,7 @@ public class PivotElevator implements Mechanism {
   public Command goTo(Goal target) {
     return run(coroutine -> {
           setGoal(target);
-          coroutine.waitUntil(this::atGoal);
+          coroutine.waitUntil(() -> atGoal() || state == State.JAMMED || state == State.FAULT);
         })
         .named("PivotElevator GoTo " + target);
   }
@@ -259,12 +336,12 @@ public class PivotElevator implements Mechanism {
         .named("PivotElevator Hold " + target);
   }
 
-  /** Re-homes the telescope and finishes when homed. */
+  /** Re-homes the telescope and finishes when homed (or on jam/fault). */
   public Command rehome() {
     return run(coroutine -> {
           homed = false;
           jammed = false;
-          coroutine.waitUntil(() -> homed);
+          coroutine.waitUntil(() -> homed || state == State.JAMMED || state == State.FAULT);
         })
         .named("PivotElevator Rehome");
   }
@@ -294,9 +371,17 @@ public class PivotElevator implements Mechanism {
     atGoal = state == State.AT_GOAL;
     applyOutput(target);
 
+    targetPivotLigament.setAngle(target.pivot());
+    targetTelescopeLigament.setLength(commandedExtension(target));
+    targetWristLigament.setAngle(target.wrist());
+    measuredPivotLigament.setAngle(inputs.pivotPosition);
+    measuredTelescopeLigament.setLength(inputs.telescopePosition);
+    measuredWristLigament.setAngle(inputs.wristPosition);
+
     disconnectedAlert.set(state == State.FAULT);
     jammedAlert.set(state == State.JAMMED);
     unreachableAlert.set(unreachable);
+    Mechanism2dCompat.recordOutput("PivotElevator/Mechanism2d", mechanism);
     Logger.recordOutput("PivotElevator/State", state);
     Logger.recordOutput("PivotElevator/Goal", goal);
     Logger.recordOutputMeasure("PivotElevator/TargetPivot", target.pivot());
@@ -319,9 +404,10 @@ public class PivotElevator implements Mechanism {
 
     if (state == State.HOMING) {
       if (homingDetector.update(inputs.telescopeStatorCurrent, telescopeSlow)) {
-        io.resetTelescopePosition(Meters.zero());
-        homed = true;
-        homingDetector.reset();
+        if (io.resetTelescopePosition(Meters.zero())) {
+          homed = true;
+          homingDetector.reset();
+        }
       } else if (stateTimer.hasElapsed(HOMING_TIMEOUT)) {
         jammed = true;
       }
@@ -389,7 +475,8 @@ public class PivotElevator implements Mechanism {
         boolean retracted =
             inputs.telescopePosition.in(Meters)
                 <= safeExtension(target).in(Meters) + TELESCOPE_TOLERANCE.in(Meters);
-        return retracted ? State.SWINGING : State.RETRACTING;
+        boolean wristTucked = inputs.wristPosition.isNear(WRIST_TUCK, WRIST_TOLERANCE);
+        return retracted && wristTucked ? State.SWINGING : State.RETRACTING;
       }
       case SWINGING -> {
         return pivotError <= PIVOT_TOLERANCE.in(Radians) ? State.EXTENDING : State.SWINGING;
@@ -450,11 +537,9 @@ public class PivotElevator implements Mechanism {
     }
   }
 
-  /** Envelope limit at both the current and the target pivot angle. */
+  /** Tightest envelope limit across the pivot arc from current to target. */
   private double envelope(JointPose target) {
-    return Math.min(
-        kinematics.maxExtension(inputs.pivotPosition).in(Meters),
-        kinematics.maxExtension(target.pivot()).in(Meters));
+    return kinematics.maxExtensionAcross(inputs.pivotPosition, target.pivot()).in(Meters);
   }
 
   private Distance commandedExtension(JointPose target) {
@@ -494,6 +579,10 @@ public class PivotElevator implements Mechanism {
   // ---------------------------------------------------------------- SysId hooks
 
   private void runSysIdVoltage(Joint joint, Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     if (sysIdJoint == null) {
       sysIdJoint = joint;
       sysIdHold = getPose();
@@ -506,12 +595,15 @@ public class PivotElevator implements Mechanism {
   }
 
   private void endSysId() {
-    sysIdJoint = null;
-    heldTarget = getPose();
+    if (sysIdJoint != null) {
+      sysIdJoint = null;
+      heldTarget = getPose();
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Joint joint, Direction direction) {
-    if (!homed) {
+    if (!homed || state == State.FAULT || RobotState.isDisabled()) {
       return true;
     }
     boolean forward = direction == Direction.FORWARD;

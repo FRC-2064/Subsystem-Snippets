@@ -27,10 +27,12 @@ public class IndexerIOTalonFX implements IndexerIO {
   private final VoltageOut kickerRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
 
+  private final StatusSignal<Angle> spindexerPosition = spindexer.getPosition();
   private final StatusSignal<AngularVelocity> spindexerVelocity = spindexer.getVelocity();
   private final StatusSignal<Voltage> spindexerVoltage = spindexer.getMotorVoltage();
   private final StatusSignal<Current> spindexerStator = spindexer.getStatorCurrent();
   private final StatusSignal<Temperature> spindexerTemp = spindexer.getDeviceTemp();
+  private final StatusSignal<Angle> kickerPosition = kickerLeader.getPosition();
   private final StatusSignal<AngularVelocity> kickerVelocity = kickerLeader.getVelocity();
   private final StatusSignal<Voltage> kickerVoltage = kickerLeader.getMotorVoltage();
   private final StatusSignal<Current> kickerStator = kickerLeader.getStatorCurrent();
@@ -48,9 +50,11 @@ public class IndexerIOTalonFX implements IndexerIO {
 
     BaseStatusSignal.setUpdateFrequencyForAll(
         FAST_SIGNAL_RATE,
+        spindexerPosition,
         spindexerVelocity,
         spindexerVoltage,
         spindexerStator,
+        kickerPosition,
         kickerVelocity,
         kickerVoltage,
         kickerStator,
@@ -76,10 +80,12 @@ public class IndexerIOTalonFX implements IndexerIO {
   @Override
   public void updateInputs(IndexerIOInputs inputs) {
     BaseStatusSignal.refreshAll(
+        spindexerPosition,
         spindexerVelocity,
         spindexerVoltage,
         spindexerStator,
         spindexerTemp,
+        kickerPosition,
         kickerVelocity,
         kickerVoltage,
         kickerStator,
@@ -87,10 +93,12 @@ public class IndexerIOTalonFX implements IndexerIO {
     inputs.spindexerConnected = spindexer.isConnected();
     inputs.kickerLeaderConnected = kickerLeader.isConnected();
     inputs.kickerFollowerConnected = kickerFollower.isConnected();
+    inputs.spindexerPosition = spindexerPosition.getValue();
     inputs.spindexerVelocity = spindexerVelocity.getValue();
     inputs.spindexerAppliedVoltage = spindexerVoltage.getValue();
     inputs.spindexerStatorCurrent = spindexerStator.getValue();
     inputs.spindexerTemperature = spindexerTemp.getValue();
+    inputs.kickerPosition = kickerPosition.getValue();
     inputs.kickerVelocity = kickerVelocity.getValue();
     inputs.kickerAppliedVoltage = kickerVoltage.getValue();
     inputs.kickerStatorCurrent = kickerStator.getValue();

@@ -9,6 +9,7 @@ import java.util.function.Predicate;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.sysid.SysIdRoutineLog;
 import org.wpilib.system.Timer;
 import org.wpilib.units.VoltageUnit;
@@ -138,7 +139,9 @@ public final class SysIdRoutine {
             coroutine -> {
               Timer timer = new Timer();
               timer.start();
-              while (!timer.hasElapsed(config.timeout()) && !atLimit.test(direction)) {
+              while (!RobotState.isDisabled()
+                  && !timer.hasElapsed(config.timeout())
+                  && !atLimit.test(direction)) {
                 drive.accept(voltageAtTime.apply(timer.get()));
                 Logger.recordOutput(name + "/SysIdState", state.toString());
                 stateLogger.accept(state.toString());

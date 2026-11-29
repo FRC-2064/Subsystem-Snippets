@@ -92,6 +92,8 @@ public final class PivotElevatorConstants {
   public static final Mass BASE_MASS = Pounds.of(6.0);
 
   public static final Distance BASE_COM = Inches.of(15.0);
+
+  /** Fixed outer stage moment of inertia about the pivot axis. */
   public static final MomentOfInertia BASE_MOI = KilogramSquareMeters.of(0.4);
 
   /** Moving telescope stage; its CoM moves out with the extension. */
@@ -105,6 +107,7 @@ public final class PivotElevatorConstants {
   /** Wrist axis to wrist + end effector CoM. */
   public static final Distance WRIST_COM = Inches.of(6.0);
 
+  /** Wrist plus end effector moment of inertia about its own center of mass. */
   public static final MomentOfInertia WRIST_MOI = KilogramSquareMeters.of(0.05);
 
   /**

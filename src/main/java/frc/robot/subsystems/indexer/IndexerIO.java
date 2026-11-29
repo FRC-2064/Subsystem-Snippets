@@ -13,11 +13,13 @@ public interface IndexerIO {
     public boolean kickerLeaderConnected = false;
     public boolean kickerFollowerConnected = false;
 
+    public Angle spindexerPosition = Radians.zero();
     public AngularVelocity spindexerVelocity = RadiansPerSecond.zero();
     public Voltage spindexerAppliedVoltage = Volts.zero();
     public Current spindexerStatorCurrent = Amps.zero();
     public Temperature spindexerTemperature = Celsius.zero();
 
+    public Angle kickerPosition = Radians.zero();
     public AngularVelocity kickerVelocity = RadiansPerSecond.zero();
     public Voltage kickerAppliedVoltage = Volts.zero();
     public Current kickerStatorCurrent = Amps.zero();

@@ -94,7 +94,7 @@ public class IntakeExtensionIOTalonFX implements IntakeExtensionIO {
   }
 
   @Override
-  public void resetPosition(Distance extension) {
-    motor.setPosition(extension.in(Meters));
+  public boolean resetPosition(Distance extension) {
+    return motor.setPosition(extension.in(Meters)).isOK();
   }
 }

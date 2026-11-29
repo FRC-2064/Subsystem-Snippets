@@ -3,11 +3,15 @@ package frc.robot.subsystems.shooter;
 import static frc.robot.subsystems.shooter.ShooterConstants.HoodConstants.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -16,6 +20,8 @@ import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2026 REBUILT-style shooter hood driven by its own state machine. States match {@code Arm}:
@@ -56,6 +62,10 @@ public class Hood implements Mechanism {
   private final Alert jammedAlert =
       new Alert("hood-jammed", "Hood jammed. Set a new goal to retry.", Alert.Level.HIGH);
 
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(1.0), Meters.of(1.0));
+  private final LoggedMechanismLigament2d targetLigament;
+  private final LoggedMechanismLigament2d measuredLigament;
+
   private State state = State.DISABLED;
   private Goal goal = Goal.STOW;
   private Supplier<Angle> trackingSupplier = () -> MIN_ANGLE;
@@ -69,6 +79,19 @@ public class Hood implements Mechanism {
     sysIdRoutine =
         new SysIdRoutine(
             "Hood", this, this::runSysIdVoltage, this::endSysId, this::atSysIdLimit, SYSID_CONFIG);
+    LoggedMechanismRoot2d base = mechanism.getRoot("ShooterBase", Meters.of(0.36), Meters.of(0.15));
+    base.append(
+        new LoggedMechanismLigament2d(
+            "Mount", Meters.of(0.30), Degrees.of(90.0), 6.0, new Color8Bit(Color.DARK_GRAY)));
+    LoggedMechanismRoot2d pivot = mechanism.getRoot("HoodPivot", Meters.of(0.36), Meters.of(0.45));
+    targetLigament =
+        pivot.append(
+            new LoggedMechanismLigament2d(
+                "Target", SIM_LENGTH, MIN_ANGLE, 3.0, new Color8Bit(Color.DARK_GRAY)));
+    measuredLigament =
+        pivot.append(
+            new LoggedMechanismLigament2d(
+                "Measured", SIM_LENGTH, MIN_ANGLE, 6.0, new Color8Bit(Color.CYAN)));
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -111,7 +134,7 @@ public class Hood implements Mechanism {
   public Command goTo(Goal target) {
     return run(coroutine -> {
           setGoal(target);
-          coroutine.waitUntil(this::atGoal);
+          coroutine.waitUntil(() -> atGoal() || state == State.JAMMED || state == State.FAULT);
         })
         .named("Hood GoTo " + target);
   }
@@ -144,11 +167,15 @@ public class Hood implements Mechanism {
     atGoal = state == State.AT_GOAL;
     applyOutput();
 
+    Angle target = targetAngle();
+    measuredLigament.setAngle(inputs.position);
+    targetLigament.setAngle(target);
     disconnectedAlert.set(state == State.FAULT);
     jammedAlert.set(state == State.JAMMED);
+    Mechanism2dCompat.recordOutput("Hood/Mechanism2d", mechanism);
     Logger.recordOutput("Hood/State", state);
     Logger.recordOutput("Hood/Goal", goal);
-    Logger.recordOutputMeasure("Hood/TargetAngle", targetAngle());
+    Logger.recordOutputMeasure("Hood/TargetAngle", target);
     Logger.recordOutput("Hood/AtGoal", atGoal);
   }
 
@@ -206,16 +233,26 @@ public class Hood implements Mechanism {
   }
 
   private void runSysIdVoltage(Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     sysIdActive = true;
     io.setVoltage(voltage);
   }
 
   private void endSysId() {
-    sysIdActive = false;
-    heldAngle = inputs.position;
+    if (sysIdActive) {
+      sysIdActive = false;
+      heldAngle = inputs.position;
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Direction direction) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      return true;
+    }
     double radians = inputs.position.in(Radians);
     double margin = SYSID_LIMIT_MARGIN.in(Radians);
     return direction == Direction.FORWARD

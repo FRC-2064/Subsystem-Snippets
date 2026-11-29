@@ -3,11 +3,15 @@ package frc.robot.subsystems.elevator;
 import static frc.robot.subsystems.elevator.ElevatorConstants.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -16,12 +20,14 @@ import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2025 Reefscape-style elevator driven by its own state machine.
  *
  * <p>The elevator owns its goal. Commands and the superstructure only call {@link #setGoal}; the
- * periodic callback decides what the motors do and only sends a new request when it changes.
+ * periodic callback runs the state machine and commands the motor controller via Phoenix 6.
  *
  * <ul>
  *   <li>{@code DISABLED}: robot disabled; motors neutral.
@@ -83,6 +89,11 @@ public class Elevator implements Mechanism {
           "Elevator jammed or failed to home. Set a new goal or rehome.",
           Alert.Level.HIGH);
 
+  private static final Distance VISUAL_BASE_HEIGHT = Meters.of(0.35);
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(1.0), Meters.of(2.5));
+  private final LoggedMechanismLigament2d targetLigament;
+  private final LoggedMechanismLigament2d measuredLigament;
+
   private State state = State.DISABLED;
   private Goal goal = Goal.STOW;
   private Supplier<Distance> trackingSupplier = () -> MIN_HEIGHT;
@@ -105,6 +116,24 @@ public class Elevator implements Mechanism {
             this::endSysId,
             this::atSysIdLimit,
             SYSID_CONFIG);
+    LoggedMechanismRoot2d mastRoot = mechanism.getRoot("Mast", Meters.of(0.50), Meters.of(0.15));
+    mastRoot.append(
+        new LoggedMechanismLigament2d(
+            "OuterStage", Meters.of(0.95), Degrees.of(90.0), 8.0, new Color8Bit(Color.DARK_GRAY)));
+    measuredLigament =
+        mastRoot.append(
+            new LoggedMechanismLigament2d(
+                "Carriage", VISUAL_BASE_HEIGHT, Degrees.of(90.0), 6.0, new Color8Bit(Color.CYAN)));
+    LoggedMechanismRoot2d targetRoot =
+        mechanism.getRoot("Target", Meters.of(0.54), Meters.of(0.15));
+    targetLigament =
+        targetRoot.append(
+            new LoggedMechanismLigament2d(
+                "TargetHeight",
+                VISUAL_BASE_HEIGHT,
+                Degrees.of(90.0),
+                3.0,
+                new Color8Bit(Color.DARK_GRAY)));
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -151,11 +180,11 @@ public class Elevator implements Mechanism {
 
   // ---------------------------------------------------------------- commands
 
-  /** Sets the goal and finishes when the elevator reaches it. */
+  /** Sets the goal and finishes when the elevator reaches it (or jams/faults). */
   public Command goTo(Goal target) {
     return run(coroutine -> {
           setGoal(target);
-          coroutine.waitUntil(this::atGoal);
+          coroutine.waitUntil(() -> atGoal() || state == State.JAMMED || state == State.FAULT);
         })
         .named("Elevator GoTo " + target);
   }
@@ -172,12 +201,12 @@ public class Elevator implements Mechanism {
         .named("Elevator Hold " + target);
   }
 
-  /** Re-runs current-based homing and finishes when homed. */
+  /** Re-runs current-based homing and finishes when homed (or on jam/fault). */
   public Command rehome() {
     return run(coroutine -> {
           homed = false;
           jammed = false;
-          coroutine.waitUntil(() -> homed);
+          coroutine.waitUntil(() -> homed || state == State.JAMMED || state == State.FAULT);
         })
         .named("Elevator Rehome");
   }
@@ -209,11 +238,16 @@ public class Elevator implements Mechanism {
     atGoal = state == State.AT_GOAL;
     applyOutput();
 
+    Distance target = targetHeight();
+    measuredLigament.setLength(VISUAL_BASE_HEIGHT.plus(inputs.position));
+    targetLigament.setLength(VISUAL_BASE_HEIGHT.plus(target));
+
     disconnectedAlert.set(state == State.FAULT);
     jammedAlert.set(state == State.JAMMED);
+    Mechanism2dCompat.recordOutput("Elevator/Mechanism2d", mechanism);
     Logger.recordOutput("Elevator/State", state);
     Logger.recordOutput("Elevator/Goal", goal);
-    Logger.recordOutputMeasure("Elevator/TargetHeight", targetHeight());
+    Logger.recordOutputMeasure("Elevator/TargetHeight", target);
     Logger.recordOutput("Elevator/AtGoal", atGoal);
     Logger.recordOutput("Elevator/Homed", homed);
   }
@@ -227,9 +261,10 @@ public class Elevator implements Mechanism {
 
     if (state == State.HOMING) {
       if (homingDetector.update(inputs.statorCurrent, barelyMoving)) {
-        io.resetPosition(MIN_HEIGHT);
-        homed = true;
-        homingDetector.reset();
+        if (io.resetPosition(MIN_HEIGHT)) {
+          homed = true;
+          homingDetector.reset();
+        }
       } else if (stateTimer.hasElapsed(HOMING_TIMEOUT)) {
         jammed = true;
       }
@@ -294,17 +329,24 @@ public class Elevator implements Mechanism {
   // ---------------------------------------------------------------- SysId hooks
 
   private void runSysIdVoltage(Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     sysIdActive = true;
     io.setVoltage(voltage, false);
   }
 
   private void endSysId() {
-    sysIdActive = false;
-    heldHeight = inputs.position;
+    if (sysIdActive) {
+      sysIdActive = false;
+      heldHeight = inputs.position;
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Direction direction) {
-    if (!homed) {
+    if (!homed || state == State.FAULT || RobotState.isDisabled()) {
       return true;
     }
     double meters = inputs.position.in(Meters);

@@ -3,10 +3,14 @@ package frc.robot.subsystems.extensionintake;
 import static frc.robot.subsystems.extensionintake.ExtensionIntakeConstants.Extension.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -15,6 +19,8 @@ import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Distance;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2026 REBUILT-style intake slide driven by its own state machine. Same states as the elevator:
@@ -63,6 +69,11 @@ public class IntakeExtension implements Mechanism {
           "Intake extension jammed or failed to home. Set a new goal or rehome.",
           Alert.Level.HIGH);
 
+  private static final Distance VISUAL_BASE_LENGTH = Inches.of(4.0);
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(1.2), Meters.of(0.8));
+  private final LoggedMechanismLigament2d targetLigament;
+  private final LoggedMechanismLigament2d measuredLigament;
+
   private State state = State.DISABLED;
   private Goal goal = Goal.STOW;
   private Distance heldExtension = null;
@@ -81,6 +92,28 @@ public class IntakeExtension implements Mechanism {
             this::endSysId,
             this::atSysIdLimit,
             SYSID_CONFIG);
+    LoggedMechanismRoot2d rail = mechanism.getRoot("SlideRail", Meters.of(0.92), Meters.of(0.22));
+    measuredLigament =
+        rail.append(
+            new LoggedMechanismLigament2d(
+                "Measured",
+                VISUAL_BASE_LENGTH,
+                Degrees.zero(),
+                6.0,
+                new Color8Bit(Color.DARK_ORANGE)));
+    measuredLigament.append(
+        new LoggedMechanismLigament2d(
+            "IntakeHead",
+            Inches.of(4.0),
+            Degrees.of(-90.0),
+            6.0,
+            new Color8Bit(Color.DARK_ORANGE)));
+    LoggedMechanismRoot2d targetRoot =
+        mechanism.getRoot("SlideTarget", Meters.of(0.92), Meters.of(0.26));
+    targetLigament =
+        targetRoot.append(
+            new LoggedMechanismLigament2d(
+                "Target", VISUAL_BASE_LENGTH, Degrees.zero(), 3.0, new Color8Bit(Color.DARK_GRAY)));
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -119,7 +152,7 @@ public class IntakeExtension implements Mechanism {
   public Command goTo(Goal target) {
     return run(coroutine -> {
           setGoal(target);
-          coroutine.waitUntil(this::atGoal);
+          coroutine.waitUntil(() -> atGoal() || state == State.JAMMED || state == State.FAULT);
         })
         .named("IntakeExtension GoTo " + target);
   }
@@ -139,7 +172,7 @@ public class IntakeExtension implements Mechanism {
     return run(coroutine -> {
           homed = false;
           jammed = false;
-          coroutine.waitUntil(() -> homed);
+          coroutine.waitUntil(() -> homed || state == State.JAMMED || state == State.FAULT);
         })
         .named("IntakeExtension Rehome");
   }
@@ -161,11 +194,16 @@ public class IntakeExtension implements Mechanism {
     atGoal = state == State.AT_GOAL;
     applyOutput();
 
+    Distance target = targetExtension();
+    measuredLigament.setLength(VISUAL_BASE_LENGTH.plus(inputs.position));
+    targetLigament.setLength(VISUAL_BASE_LENGTH.plus(target));
+
     disconnectedAlert.set(state == State.FAULT);
     jammedAlert.set(state == State.JAMMED);
+    Mechanism2dCompat.recordOutput("IntakeExtension/Mechanism2d", mechanism);
     Logger.recordOutput("IntakeExtension/State", state);
     Logger.recordOutput("IntakeExtension/Goal", goal);
-    Logger.recordOutputMeasure("IntakeExtension/TargetExtension", targetExtension());
+    Logger.recordOutputMeasure("IntakeExtension/TargetExtension", target);
     Logger.recordOutput("IntakeExtension/AtGoal", atGoal);
     Logger.recordOutput("IntakeExtension/Homed", homed);
   }
@@ -179,9 +217,10 @@ public class IntakeExtension implements Mechanism {
 
     if (state == State.HOMING) {
       if (homingDetector.update(inputs.statorCurrent, barelyMoving)) {
-        io.resetPosition(MIN_EXTENSION);
-        homed = true;
-        homingDetector.reset();
+        if (io.resetPosition(MIN_EXTENSION)) {
+          homed = true;
+          homingDetector.reset();
+        }
       } else if (stateTimer.hasElapsed(HOMING_TIMEOUT)) {
         jammed = true;
       }
@@ -237,17 +276,24 @@ public class IntakeExtension implements Mechanism {
   }
 
   private void runSysIdVoltage(Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     sysIdActive = true;
     io.setVoltage(voltage, false);
   }
 
   private void endSysId() {
-    sysIdActive = false;
-    heldExtension = inputs.position;
+    if (sysIdActive) {
+      sysIdActive = false;
+      heldExtension = inputs.position;
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Direction direction) {
-    if (!homed) {
+    if (!homed || state == State.FAULT || RobotState.isDisabled()) {
       return true;
     }
     double meters = inputs.position.in(Meters);

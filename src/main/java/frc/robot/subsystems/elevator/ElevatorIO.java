@@ -34,6 +34,8 @@ public interface ElevatorIO {
   /** Neutral output (brake mode holds the carriage). */
   default void stop() {}
 
-  /** Tells the motor where the carriage is (after homing). */
-  default void resetPosition(Distance height) {}
+  /** Tells the motor where the carriage is (after homing); returns true if acknowledged. */
+  default boolean resetPosition(Distance height) {
+    return true;
+  }
 }

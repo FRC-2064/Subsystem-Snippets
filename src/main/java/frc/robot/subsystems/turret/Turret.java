@@ -3,11 +3,15 @@ package frc.robot.subsystems.turret;
 import static frc.robot.subsystems.turret.TurretConstants.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import frc.robot.lib.SysIdRoutine.Direction;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
@@ -18,6 +22,8 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * 2026 REBUILT-style turret driven by its own state machine.
@@ -77,6 +83,11 @@ public class Turret implements Mechanism {
   private final Alert jammedAlert =
       new Alert("turret-jammed", "Turret jammed. Set a new goal to retry.", Alert.Level.HIGH);
 
+  // Top-down 2D stick view (for AdvantageScope's Mechanism tab; 3D aim line is in TurretShooter).
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(1.0), Meters.of(1.0));
+  private final LoggedMechanismLigament2d targetLigament;
+  private final LoggedMechanismLigament2d measuredLigament;
+
   private State state = State.DISABLED;
   private Goal goal = Goal.CENTER;
   private Supplier<Rotation2d> trackingTarget = () -> Rotation2d.ZERO;
@@ -97,6 +108,22 @@ public class Turret implements Mechanism {
             this::endSysId,
             this::atSysIdLimit,
             SYSID_CONFIG);
+    LoggedMechanismRoot2d center =
+        mechanism.getRoot("TurretCenter", Meters.of(0.5), Meters.of(0.5));
+    center.append(
+        new LoggedMechanismLigament2d(
+            "MinLimit", Meters.of(0.25), MIN_ANGLE, 2.0, new Color8Bit(Color.DARK_GRAY)));
+    center.append(
+        new LoggedMechanismLigament2d(
+            "MaxLimit", Meters.of(0.25), MAX_ANGLE, 2.0, new Color8Bit(Color.DARK_GRAY)));
+    targetLigament =
+        center.append(
+            new LoggedMechanismLigament2d(
+                "Target", Meters.of(0.35), Degrees.zero(), 3.0, new Color8Bit(Color.YELLOW)));
+    measuredLigament =
+        center.append(
+            new LoggedMechanismLigament2d(
+                "Measured", Meters.of(0.40), Degrees.zero(), 6.0, new Color8Bit(Color.CYAN)));
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -180,7 +207,7 @@ public class Turret implements Mechanism {
   public Command goTo(Goal target) {
     return run(coroutine -> {
           setGoal(target);
-          coroutine.waitUntil(this::atGoal);
+          coroutine.waitUntil(() -> atGoal() || state == State.JAMMED || state == State.FAULT);
         })
         .named("Turret GoTo " + target);
   }
@@ -196,12 +223,12 @@ public class Turret implements Mechanism {
         .named("Turret Hold " + target);
   }
 
-  /** Re-solves the absolute angle (CRT mode) and finishes once seeded. */
+  /** Re-solves the absolute angle (CRT mode) and finishes once seeded (or on fault). */
   public Command reseed() {
     return run(coroutine -> {
           io.reseed();
           coroutine.yield();
-          coroutine.waitUntil(() -> inputs.seeded);
+          coroutine.waitUntil(() -> inputs.seeded || state == State.FAULT);
         })
         .named("Turret Reseed");
   }
@@ -230,6 +257,9 @@ public class Turret implements Mechanism {
     disconnectedAlert.set(!connected);
     unseededAlert.set(connected && !inputs.seeded);
     jammedAlert.set(state == State.JAMMED);
+    measuredLigament.setAngle(inputs.position);
+    targetLigament.setAngle(target.angle());
+    Mechanism2dCompat.recordOutput("Turret/Mechanism2d", mechanism);
     Logger.recordOutput("Turret/State", state);
     Logger.recordOutput("Turret/Goal", goal);
     Logger.recordOutputMeasure("Turret/TargetAngle", target.angle());
@@ -293,26 +323,35 @@ public class Turret implements Mechanism {
     return new WrapResult(Radians.of(clamped), true);
   }
 
-  /** Moves the turret at the tracked target's angular velocity while tracking. */
+  /**
+   * Moves the turret at the tracked target's angular velocity while tracking a reachable target.
+   */
   private Voltage feedforward() {
-    if (goal != Goal.TRACKING || heldAngle != null) {
+    if (goal != Goal.TRACKING || heldAngle != null || !targetReachable) {
       return Volts.zero();
     }
     return Volts.of(KV * trackingVelocity.get().in(RotationsPerSecond));
   }
 
   private void runSysIdVoltage(Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     sysIdActive = true;
     io.setVoltage(voltage);
   }
 
   private void endSysId() {
-    sysIdActive = false;
-    heldAngle = inputs.position;
+    if (sysIdActive) {
+      sysIdActive = false;
+      heldAngle = inputs.position;
+    }
+    io.stop();
   }
 
   private boolean atSysIdLimit(Direction direction) {
-    if (!inputs.seeded) {
+    if (!inputs.seeded || state == State.FAULT || RobotState.isDisabled()) {
       return true;
     }
     double radians = inputs.position.in(Radians);

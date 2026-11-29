@@ -109,7 +109,7 @@ public final class PivotElevatorDynamics {
     double pivotInertia =
         baseMoi
             + carriageMass * Math.pow(carriageCom + extension, 2)
-            + wristMass * reach * reach
+            + wristMass * (reach * reach + 2.0 * reach * wristCom * Math.cos(wrist))
             + wristInertia
             + pivotRotorInertia;
     double pivotTorque =

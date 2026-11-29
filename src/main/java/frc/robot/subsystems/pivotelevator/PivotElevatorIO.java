@@ -53,7 +53,10 @@ public interface PivotElevatorIO {
 
   default void setWristVoltage(Voltage voltage) {}
 
-  default void resetTelescopePosition(Distance extension) {}
+  /** Sets the telescope encoder position; returns true if the device acknowledged the write. */
+  default boolean resetTelescopePosition(Distance extension) {
+    return true;
+  }
 
   /** All joints neutral (brake). */
   default void stop() {}

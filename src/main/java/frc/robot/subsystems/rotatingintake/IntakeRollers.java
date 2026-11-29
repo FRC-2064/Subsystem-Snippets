@@ -3,15 +3,21 @@ package frc.robot.subsystems.rotatingintake;
 import static frc.robot.subsystems.rotatingintake.RotatingIntakeConstants.Rollers.*;
 import static org.wpilib.units.Units.*;
 
+import frc.robot.lib.Mechanism2dCompat;
 import frc.robot.lib.StallDetector;
 import frc.robot.lib.SysIdRoutine;
 import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
+import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
+import org.wpilib.util.Color;
+import org.wpilib.util.Color8Bit;
 
 /**
  * Intake rollers with game piece detection, driven by their own state machine.
@@ -28,6 +34,8 @@ public class IntakeRollers implements Mechanism {
   public enum Goal {
     IDLE,
     INTAKE,
+    /** Spin forward continuously to hand off or feed pieces, clearing any latched piece. */
+    FEED,
     EJECT,
     /** Treat the intake as holding a piece (for example a preload) and hold it. */
     HOLD
@@ -38,6 +46,7 @@ public class IntakeRollers implements Mechanism {
     FAULT,
     IDLE,
     INTAKING,
+    FEEDING,
     HAS_PIECE,
     EJECTING,
     SYSID
@@ -54,6 +63,9 @@ public class IntakeRollers implements Mechanism {
           "Rotating intake roller motor disconnected.",
           Alert.Level.HIGH);
 
+  private final LoggedMechanism2d mechanism = new LoggedMechanism2d(Meters.of(1.5), Meters.of(1.0));
+  private final LoggedMechanismLigament2d[] rollerSpokes = new LoggedMechanismLigament2d[4];
+
   private State state = State.DISABLED;
   private Goal goal = Goal.IDLE;
   private boolean hasPiece = false;
@@ -66,9 +78,20 @@ public class IntakeRollers implements Mechanism {
             "RotatingIntake/Rollers",
             this,
             this::runSysIdVoltage,
-            () -> sysIdActive = false,
-            direction -> false,
+            this::endSysId,
+            direction -> state == State.FAULT || RobotState.isDisabled(),
             SYSID_CONFIG);
+    LoggedMechanismRoot2d hub = mechanism.getRoot("RollerHub", Meters.of(1.20), Meters.of(0.16));
+    for (int i = 0; i < 4; i++) {
+      rollerSpokes[i] =
+          hub.append(
+              new LoggedMechanismLigament2d(
+                  "RollerSpoke" + i,
+                  Inches.of(2.0),
+                  Degrees.of(90.0 * i),
+                  4.0,
+                  new Color8Bit(Color.DARK_GRAY)));
+    }
     stateTimer.start();
     getRegisteredScheduler().addPeriodic(this::periodic);
   }
@@ -76,8 +99,15 @@ public class IntakeRollers implements Mechanism {
   public void setGoal(Goal newGoal) {
     if (newGoal == Goal.HOLD) {
       hasPiece = true;
+    } else if (newGoal == Goal.FEED) {
+      hasPiece = false;
     }
     goal = newGoal;
+  }
+
+  /** Clears the latched game-piece flag (for example after handing off to another mechanism). */
+  public void clearPiece() {
+    hasPiece = false;
   }
 
   public Goal getGoal() {
@@ -106,11 +136,11 @@ public class IntakeRollers implements Mechanism {
         .named("RotatingIntakeRollers Hold " + target);
   }
 
-  /** Intakes until a piece is detected, then idles (which keeps holding it). */
+  /** Intakes until a piece is detected (or fault), then idles (which keeps holding it). */
   public Command intakeUntilPiece() {
     return run(coroutine -> {
           setGoal(Goal.INTAKE);
-          coroutine.waitUntil(this::hasGamePiece);
+          coroutine.waitUntil(() -> hasGamePiece() || state == State.FAULT);
         })
         .whenExited(() -> setGoal(Goal.IDLE))
         .named("RotatingIntakeRollers Intake Until Piece");
@@ -132,7 +162,21 @@ public class IntakeRollers implements Mechanism {
     }
     applyOutput();
 
+    Color8Bit color =
+        switch (state) {
+          case INTAKING, FEEDING -> new Color8Bit(Color.CHARTREUSE);
+          case HAS_PIECE -> new Color8Bit(Color.DARK_ORANGE);
+          case EJECTING -> new Color8Bit(Color.CRIMSON);
+          case FAULT -> new Color8Bit(Color.DARK_RED);
+          default -> new Color8Bit(Color.DARK_GRAY);
+        };
+    double deg = inputs.position.in(Degrees);
+    for (int i = 0; i < 4; i++) {
+      rollerSpokes[i].setAngle(deg + 90.0 * i);
+      rollerSpokes[i].setColor(color);
+    }
     disconnectedAlert.set(state == State.FAULT);
+    Mechanism2dCompat.recordOutput("RotatingIntake/Rollers/Mechanism2d", mechanism);
     Logger.recordOutput("RotatingIntake/Rollers/State", state);
     Logger.recordOutput("RotatingIntake/Rollers/Goal", goal);
     Logger.recordOutput("RotatingIntake/Rollers/HasPiece", hasPiece);
@@ -165,6 +209,7 @@ public class IntakeRollers implements Mechanism {
     }
     return switch (goal) {
       case EJECT -> State.EJECTING;
+      case FEED -> State.FEEDING;
       case INTAKE -> hasPiece ? State.HAS_PIECE : State.INTAKING;
       case IDLE, HOLD -> hasPiece ? State.HAS_PIECE : State.IDLE;
     };
@@ -173,7 +218,7 @@ public class IntakeRollers implements Mechanism {
   private void applyOutput() {
     switch (state) {
       case DISABLED, FAULT, IDLE -> io.stop();
-      case INTAKING -> io.setVoltage(INTAKE_VOLTAGE);
+      case INTAKING, FEEDING -> io.setVoltage(INTAKE_VOLTAGE);
       case HAS_PIECE -> io.setVoltage(HOLD_VOLTAGE);
       case EJECTING -> io.setVoltage(EJECT_VOLTAGE);
       case SYSID -> {
@@ -183,7 +228,19 @@ public class IntakeRollers implements Mechanism {
   }
 
   private void runSysIdVoltage(Voltage voltage) {
+    if (state == State.FAULT || RobotState.isDisabled()) {
+      io.stop();
+      return;
+    }
     sysIdActive = true;
     io.setVoltage(voltage);
+  }
+
+  private void endSysId() {
+    if (sysIdActive) {
+      sysIdActive = false;
+      goal = Goal.IDLE;
+    }
+    io.stop();
   }
 }

@@ -273,8 +273,8 @@ public class PivotElevatorIOTalonFX implements PivotElevatorIO {
   }
 
   @Override
-  public void resetTelescopePosition(Distance extension) {
-    telescopeLeader.setPosition(extension.in(Meters));
+  public boolean resetTelescopePosition(Distance extension) {
+    return telescopeLeader.setPosition(extension.in(Meters)).isOK();
   }
 
   @Override

@@ -28,6 +28,7 @@ public class FlywheelIOTalonFX implements FlywheelIO {
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(true);
   private final NeutralOut neutralRequest = new NeutralOut();
 
+  private final StatusSignal<Angle> position = leader.getPosition();
   private final StatusSignal<AngularVelocity> velocity = leader.getVelocity();
   private final StatusSignal<Voltage> appliedVoltage = leader.getMotorVoltage();
   private final StatusSignal<Current> statorCurrent = leader.getStatorCurrent();
@@ -60,7 +61,7 @@ public class FlywheelIOTalonFX implements FlywheelIO {
             FOLLOWER_OPPOSED ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned));
 
     BaseStatusSignal.setUpdateFrequencyForAll(
-        FAST_SIGNAL_RATE, velocity, appliedVoltage, statorCurrent, supplyCurrent);
+        FAST_SIGNAL_RATE, position, velocity, appliedVoltage, statorCurrent, supplyCurrent);
     BaseStatusSignal.setUpdateFrequencyForAll(SLOW_SIGNAL_RATE, temperature);
     BaseStatusSignal.setUpdateFrequencyForAll(
         FAST_SIGNAL_RATE, leader.getDutyCycle(), leader.getTorqueCurrent());
@@ -70,9 +71,10 @@ public class FlywheelIOTalonFX implements FlywheelIO {
   @Override
   public void updateInputs(FlywheelIOInputs inputs) {
     BaseStatusSignal.refreshAll(
-        velocity, appliedVoltage, statorCurrent, supplyCurrent, temperature);
+        position, velocity, appliedVoltage, statorCurrent, supplyCurrent, temperature);
     inputs.leaderConnected = leader.isConnected();
     inputs.followerConnected = follower.isConnected();
+    inputs.position = position.getValue();
     inputs.velocity = velocity.getValue();
     inputs.appliedVoltage = appliedVoltage.getValue();
     inputs.statorCurrent = statorCurrent.getValue();

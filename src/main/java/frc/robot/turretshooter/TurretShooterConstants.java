@@ -27,6 +27,12 @@ public final class TurretShooterConstants {
   public static final Translation2d TURRET_OFFSET =
       new Translation2d(Inches.of(-5.375), Inches.of(-1.25));
 
+  /** Height of the turret pivot above the floor, for 3D stick visualization in AdvantageScope. */
+  public static final Distance TURRET_HEIGHT = Inches.of(18.0);
+
+  /** Length of the 3D aim stick rendered on top of the drive base in AdvantageScope. */
+  public static final Distance AIM_STICK_LENGTH = Meters.of(0.8);
+
   /**
    * Direction of turret angle zero relative to robot forward. The Phase 1 turret uses 0 = robot
    * forward; 2064's 2026 turret was mounted with zero facing robot left (90 degrees).

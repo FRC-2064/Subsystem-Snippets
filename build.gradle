@@ -87,10 +87,12 @@ test {
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }
 
-// The sim GUI is *disabled* by default to support running AdvantageKit log replay,
-// which requires that all HAL sim extensions be disabled.
-wpi.sim.addGui().defaultEnabled = false
-wpi.sim.addDriverstation()
+// Enable the Driver Station socket bridge by default for simulation. Pass -PsimGui to use the
+// WPILib Sim GUI (for keyboard joysticks) or -Preplay to disable all HAL sim extensions for
+// AdvantageKit log replay.
+wpi.sim.addGui().defaultEnabled = project.hasProperty('simGui')
+wpi.sim.addDriverstation().defaultEnabled =
+        !project.hasProperty('replay') && !project.hasProperty('simGui')
 
 application.mainClass = ROBOT_MAIN_CLASS
 

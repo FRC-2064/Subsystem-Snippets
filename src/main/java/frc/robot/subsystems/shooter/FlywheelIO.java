@@ -11,6 +11,7 @@ public interface FlywheelIO {
   class FlywheelIOInputs {
     public boolean leaderConnected = false;
     public boolean followerConnected = false;
+    public Angle position = Radians.zero();
     public AngularVelocity velocity = RadiansPerSecond.zero();
     public Voltage appliedVoltage = Volts.zero();
     public Current statorCurrent = Amps.zero();
