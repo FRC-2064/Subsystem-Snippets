@@ -5,6 +5,14 @@ import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmIO;
 import frc.robot.subsystems.arm.ArmIOSim;
 import frc.robot.subsystems.arm.ArmIOTalonFX;
+import frc.robot.subsystems.canrange.CanRange;
+import frc.robot.subsystems.canrange.CanRangeIO;
+import frc.robot.subsystems.canrange.CanRangeIOPhoenix6;
+import frc.robot.subsystems.canrange.CanRangeIOSim;
+import frc.robot.subsystems.climber.Climber;
+import frc.robot.subsystems.climber.ClimberIO;
+import frc.robot.subsystems.climber.ClimberIOSim;
+import frc.robot.subsystems.climber.ClimberIOTalonFX;
 import frc.robot.subsystems.doublearm.DoubleArm;
 import frc.robot.subsystems.doublearm.DoubleArmIO;
 import frc.robot.subsystems.doublearm.DoubleArmIOSim;
@@ -23,6 +31,10 @@ import frc.robot.subsystems.indexer.Indexer;
 import frc.robot.subsystems.indexer.IndexerIO;
 import frc.robot.subsystems.indexer.IndexerIOSim;
 import frc.robot.subsystems.indexer.IndexerIOTalonFX;
+import frc.robot.subsystems.leds.LedIO;
+import frc.robot.subsystems.leds.LedIOCANdle;
+import frc.robot.subsystems.leds.LedIOSim;
+import frc.robot.subsystems.leds.Leds;
 import frc.robot.subsystems.pivotelevator.PivotElevator;
 import frc.robot.subsystems.pivotelevator.PivotElevatorIO;
 import frc.robot.subsystems.pivotelevator.PivotElevatorIOSim;
@@ -43,6 +55,8 @@ import frc.robot.subsystems.turret.Turret;
 import frc.robot.subsystems.turret.TurretIO;
 import frc.robot.subsystems.turret.TurretIOSim;
 import frc.robot.subsystems.turret.TurretIOTalonFX;
+import frc.robot.subsystems.vision.Vision;
+import frc.robot.subsystems.vision.VisionConstants;
 import frc.robot.superstructure.Superstructure;
 import frc.robot.turretshooter.TurretShooter;
 import frc.robot.turretshooter.TurretShooterConstants;
@@ -65,6 +79,7 @@ import org.wpilib.command3.Scheduler;
  */
 public class Robot extends LoggedOpModeRobot {
   public final Drive drive;
+  public final Vision vision;
   public final Elevator elevator;
   public final Arm arm;
   public final DoubleArm doubleArm;
@@ -78,6 +93,9 @@ public class Robot extends LoggedOpModeRobot {
   public final Indexer indexer;
   public final TurretShooter turretShooter;
   public final PivotElevator pivotElevator;
+  public final Climber climber;
+  public final CanRange canRange;
+  public final Leds leds;
   public final Superstructure superstructure;
 
   public Robot() {
@@ -112,6 +130,13 @@ public class Robot extends LoggedOpModeRobot {
     var mode = Constants.CURRENT_MODE;
     // CTRE swerve is used in every mode; its state is logged as outputs (not replayed).
     drive = TunerConstants.createDrivetrain();
+    vision =
+        new Vision(
+            drive::addVisionMeasurement,
+            drive::getPose,
+            drive::getYawRate,
+            VisionConstants.CAMERAS,
+            Vision.createIOs(VisionConstants.CAMERAS, mode, drive::getPose));
     elevator =
         new Elevator(
             switch (mode) {
@@ -196,6 +221,21 @@ public class Robot extends LoggedOpModeRobot {
               case SIM -> new PivotElevatorIOSim();
               case REPLAY -> new PivotElevatorIO() {};
             });
+    climber =
+        new Climber(
+            switch (mode) {
+              case REAL -> new ClimberIOTalonFX();
+              case SIM -> new ClimberIOSim();
+              case REPLAY -> new ClimberIO() {};
+            });
+    canRange =
+        new CanRange(
+            "GamePieceSensor",
+            switch (mode) {
+              case REAL -> new CanRangeIOPhoenix6();
+              case SIM -> new CanRangeIOSim();
+              case REPLAY -> new CanRangeIO() {};
+            });
 
     turretShooter =
         new TurretShooter(
@@ -207,6 +247,31 @@ public class Robot extends LoggedOpModeRobot {
             drive::getFieldVelocity,
             () -> AllianceFlip.apply(TurretShooterConstants.BLUE_HUB));
     superstructure = new Superstructure(intakeExtension, extensionIntakeRollers, turretShooter);
+    leds =
+        new Leds(
+            switch (mode) {
+              case REAL -> new LedIOCANdle();
+              case SIM -> new LedIOSim();
+              case REPLAY -> new LedIO() {};
+            },
+            new Leds.StatusSuppliers(
+                () ->
+                    climber.getState() == Climber.State.FAULT
+                        || elevator.getState() == Elevator.State.FAULT
+                        || turret.getState() == Turret.State.FAULT
+                        || pivotElevator.getState() == PivotElevator.State.FAULT,
+                () -> vision.getConnectedCameraCount() < VisionConstants.CAMERAS.size(),
+                climber::isClimbed,
+                () ->
+                    climber.getState() == Climber.State.CLIMBING
+                        || climber.getState() == Climber.State.DEPLOYING,
+                turretShooter::isReady,
+                () -> turretShooter.getState() == TurretShooter.State.AIMING,
+                () ->
+                    canRange.isDetected()
+                        || extensionIntakeRollers.hasGamePiece()
+                        || rotatingIntakeRollers.hasGamePiece(),
+                () -> superstructure.getDesiredState() == Superstructure.DesiredState.INTAKE));
   }
 
   @Override
