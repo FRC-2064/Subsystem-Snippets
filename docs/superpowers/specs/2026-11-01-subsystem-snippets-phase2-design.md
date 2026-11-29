@@ -1,7 +1,7 @@
 # Subsystem Snippets — Phase 2 Design
 
 **Date:** 2026-11-01
-**Status:** Draft for review
+**Status:** Implemented (superseded/extended with Vision, Choreo Auto, Climber, CANrange, and LEDs — see root `README.md`)
 **Builds on:** Phase 1 (`docs/superpowers/specs/2026-11-01-subsystem-snippets-phase1-design.md`),
 branch `phase1-subsystem-snippets`. Phase 2 work happens on `phase2-compound-mechanisms`,
 branched from Phase 1.

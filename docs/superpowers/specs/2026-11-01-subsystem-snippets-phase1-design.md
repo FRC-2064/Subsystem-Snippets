@@ -1,7 +1,7 @@
 # Subsystem Snippets — Phase 1 Design
 
 **Date:** 2026-11-01
-**Status:** Draft for review
+**Status:** Implemented (see root `README.md` for current catalog including Vision, Auto, Climber, CANrange, and LEDs)
 **Scope:** Phase 1 (basic mechanism snippets). Phase 2 (compound mechanisms) gets its own spec.
 
 ## Goal
