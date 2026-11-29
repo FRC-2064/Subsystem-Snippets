@@ -12,7 +12,9 @@ import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveRequest;
+import frc.robot.Constants;
 import frc.robot.lib.SysIdRoutine;
+import java.util.Optional;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
@@ -23,8 +25,12 @@ import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
 import org.wpilib.system.Notifier;
 import org.wpilib.system.RobotController;
+import org.wpilib.system.Timer;
 import org.wpilib.units.measure.AngularVelocity;
 
 /**
@@ -93,11 +99,16 @@ public class Drive extends SwerveDrivetrain<TalonFX, TalonFX, CANcoder> implemen
             ROTATION_SYSID,
             state -> SignalLogger.writeString("SysIdRotation_State", state));
 
-    if (Utils.isSimulation()) {
+    if (Constants.CURRENT_MODE == Constants.Mode.SIM) {
       startSimThread();
     }
-    setDefaultCommand(drive(() -> idleRequest));
+    setDefaultCommand(idleCommand());
     getRegisteredScheduler().addPeriodic(this::periodic);
+  }
+
+  /** Applies the idle swerve request every loop (used as the default outside teleop). */
+  public Command idleCommand() {
+    return runRepeatedly(() -> setControl(idleRequest)).named("Drive Idle");
   }
 
   /** Applies a request every loop while the command runs. */
@@ -145,6 +156,39 @@ public class Drive extends SwerveDrivetrain<TalonFX, TalonFX, CANcoder> implemen
     return RadiansPerSecond.of(getState().Velocity.omega);
   }
 
+  /**
+   * Adds a vision measurement using a WPILib {@link Timer#getTimestamp()} timestamp (from
+   * PhotonVision or Limelight), converting it to CTRE's {@link Utils#getCurrentTimeSeconds()} clock
+   * epoch.
+   */
+  @Override
+  public void addVisionMeasurement(Pose2d visionRobotPoseMeters, double timestampSeconds) {
+    super.addVisionMeasurement(visionRobotPoseMeters, toCtreTime(timestampSeconds));
+  }
+
+  /**
+   * Adds a vision measurement with per-measurement standard deviations using a WPILib timestamp,
+   * converting it to CTRE's {@link Utils#getCurrentTimeSeconds()} clock epoch.
+   */
+  @Override
+  public void addVisionMeasurement(
+      Pose2d visionRobotPoseMeters,
+      double timestampSeconds,
+      Matrix<N3, N1> visionMeasurementStdDevs) {
+    super.addVisionMeasurement(
+        visionRobotPoseMeters, toCtreTime(timestampSeconds), visionMeasurementStdDevs);
+  }
+
+  /** Samples the odometry pose history at a WPILib timestamp. */
+  @Override
+  public Optional<Pose2d> samplePoseAt(double timestampSeconds) {
+    return super.samplePoseAt(toCtreTime(timestampSeconds));
+  }
+
+  private static double toCtreTime(double wpilibTimestampSeconds) {
+    return (Utils.getCurrentTimeSeconds() - Timer.getTimestamp()) + wpilibTimestampSeconds;
+  }
+
   public SysIdRoutine getTranslationSysIdRoutine() {
     return translationSysId;
   }
@@ -175,8 +219,18 @@ public class Drive extends SwerveDrivetrain<TalonFX, TalonFX, CANcoder> implemen
     Logger.recordOutput("Drive/Velocity", state.Velocity);
     Logger.recordOutput("Drive/ModuleVelocities", state.ModuleVelocities);
     Logger.recordOutput("Drive/ModuleTargets", state.ModuleTargets);
-    Logger.recordOutput("Drive/OdometryFrequency", 1.0 / state.OdometryPeriod);
+    Logger.recordOutput(
+        "Drive/OdometryFrequency", state.OdometryPeriod > 0.0 ? 1.0 / state.OdometryPeriod : 0.0);
     Logger.recordOutput("Drive/FailedDaqs", state.FailedDaqs);
+  }
+
+  @Override
+  public void close() {
+    if (simNotifier != null) {
+      simNotifier.close();
+      simNotifier = null;
+    }
+    super.close();
   }
 
   private void startSimThread() {
@@ -185,7 +239,7 @@ public class Drive extends SwerveDrivetrain<TalonFX, TalonFX, CANcoder> implemen
         new Notifier(
             () -> {
               double now = Utils.getCurrentTimeSeconds();
-              double dt = now - lastSimTime;
+              double dt = Math.min(Math.max(now - lastSimTime, 1e-6), 0.05);
               lastSimTime = now;
               updateSimState(dt, RobotController.getBatteryVoltage());
             });
