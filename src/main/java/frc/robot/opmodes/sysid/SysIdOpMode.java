@@ -1,22 +1,20 @@
 package frc.robot.opmodes.sysid;
 
-import frc.robot.lib.SysIdRoutine;
-import frc.robot.lib.SysIdRoutine.Direction;
+import frc.robot.Robot;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.opmode.PeriodicOpMode;
+import org.wpilib.opmode.Utility;
 
 /**
- * Base for SysId utility OpModes. Controller port 0: A/B quasistatic forward/reverse, X/Y dynamic
- * forward/reverse (while held), right bumper runs all four tests.
+ * To characterize a different mechanism, change the name above the class and the routine below. If
+ * it needs to home, wait for it to finish before starting a test.
  */
-public abstract class SysIdOpMode extends PeriodicOpMode {
-  private final CommandXboxController controller = new CommandXboxController(0);
+@Utility(name = "SysId: Elevator", group = "Examples")
+public class SysIdOpMode extends PeriodicOpMode {
+    public SysIdOpMode(Robot robot) {
+        var controller = new CommandXboxController(0);
+        var routine = robot.elevator.getSysIdRoutine();
 
-  protected SysIdOpMode(SysIdRoutine routine) {
-    controller.a().whileTrue(routine.quasistatic(Direction.FORWARD));
-    controller.b().whileTrue(routine.quasistatic(Direction.REVERSE));
-    controller.x().whileTrue(routine.dynamic(Direction.FORWARD));
-    controller.y().whileTrue(routine.dynamic(Direction.REVERSE));
-    controller.rightBumper().onTrue(routine.all());
-  }
+        routine.bind(controller);
+    }
 }
